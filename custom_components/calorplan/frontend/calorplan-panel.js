@@ -4,21 +4,21 @@
 
 import {
   canalesNotify, clonar, entidadesDe, fmtFecha, formToGlobal, formToRoom, habitacionVacia, sensoresTemperatura,
-} from "./casa.js?v=2026.11.26";
-import { CONFIG, TEXTOS } from "./config.js?v=2026.11.26";
-import { esc, fijarDecimales } from "./logic.js?v=2026.11.26";
-import { renderFormTramo, renderTramos, renderValidacionTramo } from "./render_tramos.js?v=2026.11.26";
-import { duplicarTramo, formToSlot, tramoVacio } from "./tramos.js?v=2026.11.26";
-import { formToPause, pausaVacia } from "./pausas.js?v=2026.11.26";
-import { renderFormPausa, renderPausas } from "./render_pausas.js?v=2026.11.26";
-import { PAUSAS } from "./textos_pausas.js?v=2026.11.26";
-import { renderCabecera, renderPanel } from "./render.js?v=2026.11.26";
+} from "./casa.js?v=2026.12.1";
+import { CONFIG, TEXTOS } from "./config.js?v=2026.12.1";
+import { esc, fijarDecimales } from "./logic.js?v=2026.12.1";
+import { renderFormTramo, renderTramos, renderValidacionTramo } from "./render_tramos.js?v=2026.12.1";
+import { duplicarTramo, formToSlot, tramoVacio } from "./tramos.js?v=2026.12.1";
+import { formToPause, pausaVacia } from "./pausas.js?v=2026.12.1";
+import { renderFormPausa, renderPausas } from "./render_pausas.js?v=2026.12.1";
+import { PAUSAS } from "./textos_pausas.js?v=2026.12.1";
+import { renderCabecera, renderPanel } from "./render.js?v=2026.12.1";
 import {
   renderCasa, renderFormHabitacion, renderHistorial, renderModal, renderValidacion, renderVistas,
-} from "./render_casa.js?v=2026.11.26";
-import { ESTILOS } from "./styles.js?v=2026.11.26";
-import { ESTILOS_CASA } from "./styles_casa.js?v=2026.11.26";
-import { CASA } from "./textos_casa.js?v=2026.11.26";
+} from "./render_casa.js?v=2026.12.1";
+import { ESTILOS } from "./styles.js?v=2026.12.1";
+import { ESTILOS_CASA } from "./styles_casa.js?v=2026.12.1";
+import { CASA } from "./textos_casa.js?v=2026.12.1";
 
 class CalorplanPanel extends HTMLElement {
   constructor() {

@@ -1,4 +1,4 @@
-# Versión: 2026.11.22
+# Versión: 2026.12.1
 """Tests del límite de lo encendido a mano (ManualGuard y su integración en el motor)."""
 from __future__ import annotations
 
@@ -58,14 +58,22 @@ def test_sin_limite_configurado_no_se_vigila():
 
 
 def test_vence_apaga_verifica_y_avisa():
-    e = montar(datos=con_limite(180), hora="09:00", estados={CLIMA: "heat"})
+    e = montar(datos=con_limite(180), hora="07:30", estados={CLIMA: "heat"})
     e.runner.cambio_estado("dormitorio")
-    e.reloj.fijar(instante("2026-11-02", "12:01"))
+    e.reloj.fijar(instante("2026-11-02", "10:31"))
     regs = asyncio.run(e.runner.vigilar_manual())
     assert [r.action for r in regs] == ["off"] and e.estado.estados[CLIMA] == "off"
     assert regs[0].slot_name == aj.TRAMO_MANUAL_NOMBRE and e.runner.manual.limite("dormitorio") is None
     assert e.eventos.registros and e.eventos.registros[-1]["code"] == aj.COD_MANUAL_APAGADO
     assert len(e.envio.enviados) == 1 and "encendida a mano" in e.envio.enviados[0][2]
+
+
+def test_dentro_de_un_tramo_activo_el_limite_no_apaga():
+    e = montar(datos=con_limite(180), hora="09:00", estados={CLIMA: "heat"})
+    e.runner.cambio_estado("dormitorio")
+    e.reloj.fijar(instante("2026-11-02", "12:01"))
+    assert asyncio.run(e.runner.vigilar_manual()) == [] and e.estado.estados[CLIMA] == "heat"
+    assert e.runner.manual.limite("dormitorio") is None
 
 
 def test_antes_del_limite_no_se_apaga():
