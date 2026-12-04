@@ -1,4 +1,4 @@
-# Versión: 2026.11.26
+# Versión: 2026.12.5
 """Evaluador de condiciones de un tramo (temperatura exterior e interior)."""
 from __future__ import annotations
 
@@ -36,10 +36,6 @@ class Evaluator:
         else:
             resultado = min(valores)
         return round(resultado, decimales)
-
-    def aggregate_min(self, entity_ids: Iterable[str]) -> float | None:
-        """Mínimo de los sensores (atajo de `aggregate`)."""
-        return self.aggregate(entity_ids, ajustes.AGREGACION_MIN)
 
     def evaluate(self, room: Room, slot: Slot, config: Config, politica: str | None = None) -> Decision:
         """Evalúa las condiciones del tramo con los valores actuales.

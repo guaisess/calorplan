@@ -1,24 +1,24 @@
-// Versión: 2026.11.26
+// Versión: 2026.12.5
 // Panel lateral de Calorplan (web component sin dependencias ni compilación).
 // Vistas: «Resumen» (solo lectura) y «Casa» (ajustes globales y habitaciones).
 
 import {
   canalesNotify, clonar, entidadesDe, fmtFecha, formToGlobal, formToRoom, habitacionVacia, sensoresTemperatura,
-} from "./casa.js?v=2026.12.1";
-import { CONFIG, TEXTOS } from "./config.js?v=2026.12.1";
-import { esc, fijarDecimales } from "./logic.js?v=2026.12.1";
-import { renderFormTramo, renderTramos, renderValidacionTramo } from "./render_tramos.js?v=2026.12.1";
-import { duplicarTramo, formToSlot, tramoVacio } from "./tramos.js?v=2026.12.1";
-import { formToPause, pausaVacia } from "./pausas.js?v=2026.12.1";
-import { renderFormPausa, renderPausas } from "./render_pausas.js?v=2026.12.1";
-import { PAUSAS } from "./textos_pausas.js?v=2026.12.1";
-import { renderCabecera, renderPanel } from "./render.js?v=2026.12.1";
+} from "./casa.js?v=2026.12.5";
+import { CONFIG, TEXTOS } from "./config.js?v=2026.12.5";
+import { esc, fijarDecimales } from "./logic.js?v=2026.12.5";
+import { renderFormTramo, renderTramos, renderValidacionTramo } from "./render_tramos.js?v=2026.12.5";
+import { duplicarTramo, formToSlot, tramoVacio } from "./tramos.js?v=2026.12.5";
+import { formToPause, pausaVacia } from "./pausas.js?v=2026.12.5";
+import { renderFormPausa, renderPausas } from "./render_pausas.js?v=2026.12.5";
+import { PAUSAS } from "./textos_pausas.js?v=2026.12.5";
+import { renderCabecera, renderPanel } from "./render.js?v=2026.12.5";
 import {
   renderCasa, renderFormHabitacion, renderHistorial, renderModal, renderValidacion, renderVistas,
-} from "./render_casa.js?v=2026.12.1";
-import { ESTILOS } from "./styles.js?v=2026.12.1";
-import { ESTILOS_CASA } from "./styles_casa.js?v=2026.12.1";
-import { CASA } from "./textos_casa.js?v=2026.12.1";
+} from "./render_casa.js?v=2026.12.5";
+import { ESTILOS } from "./styles.js?v=2026.12.5";
+import { ESTILOS_CASA } from "./styles_casa.js?v=2026.12.5";
+import { CASA } from "./textos_casa.js?v=2026.12.5";
 
 class CalorplanPanel extends HTMLElement {
   constructor() {
@@ -63,6 +63,7 @@ class CalorplanPanel extends HTMLElement {
 
   async _cargar() {
     if (!this._hass) return;
+    const habiaError = this._error !== null;
     try {
       this._datos = await this._ws({ type: CONFIG.comandoWs });
       this._error = null;
@@ -71,9 +72,8 @@ class CalorplanPanel extends HTMLElement {
     } catch (err) {
       this._error = err?.message ?? String(err);
     }
-    // En «Casa» no se repinta: se perdería lo que se está editando.
-    if (this._vista === "resumen") this._pintar();
-    else if (this._error) this._pintar();
+    // Fuera de «Resumen» solo se repinta al aparecer o quitarse un error: se perdería lo que se está editando.
+    if (this._vista === "resumen" || this._error || habiaError) this._pintar();
   }
 
   async _cargarGlobal() {

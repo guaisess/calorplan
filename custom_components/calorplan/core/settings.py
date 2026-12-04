@@ -1,4 +1,4 @@
-# Versión: 2026.12.1
+# Versión: 2026.12.5
 """Configuración central: todas las constantes y valores por defecto.
 
 Ningún otro fichero del proyecto debe contener valores fijos (horas, umbrales,
@@ -7,12 +7,13 @@ textos por defecto, nombres de eventos...). Todo se define aquí.
 from __future__ import annotations
 
 # --- Identificación ---------------------------------------------------------
-VERSION = "2026.12.1"
+VERSION = "2026.12.5"
 DOMAIN = "calorplan"
 NOMBRE = "Calorplan"
 
 # --- Almacenamiento ---------------------------------------------------------
 SCHEMA_VERSION = 1
+ERROR_PLAN_SIN_HABITACIONES = "Falta la lista «rooms» (usa [] para dejar el plan sin habitaciones)"
 STORAGE_KEY = "calorplan"
 
 # --- Calendario -------------------------------------------------------------
@@ -237,6 +238,9 @@ WS_GUARDAR_GLOBAL = "calorplan/save_global"
 MOTIVO_HIST_GLOBAL = "Guardar ajustes globales"
 ERROR_PLANTILLA_FORMATO = "Plantilla '{plantilla}': formato no válido ({detalle})"
 ERROR_PLANTILLA_VARIABLE = "Plantilla '{plantilla}': variable desconocida {{{variable}}}"
+ERROR_PLANTILLA_SOLO_TEXTO = "las variables son texto: no admiten «.», «[ ]» ni formatos numéricos"
+LOG_INICIO_CADUCADO = "Inicio descartado en %s/%s: el tramo terminó mientras se esperaba al arranque"
+LOG_PLANTILLA_DESCARTADA = "Plantilla guardada no válida, se usa la de por defecto: %s"
 ERROR_PLANTILLA_ACCION = "Plantilla para una acción desconocida: '{accion}'"
 ADVERTENCIA_CANAL_INEXISTENTE = "El servicio o entidad de aviso '{servicio}' no existe en Home Assistant"
 ADVERTENCIA_SENSOR_INEXISTENTE = "El sensor '{sensor}' no existe en Home Assistant"
@@ -351,6 +355,13 @@ MANUAL_MIN_MINUTOS = 1
 MANUAL_MAX_MINUTOS = 1440
 MANUAL_VENTANA_PROPIA_SEGUNDOS = 120  # un encendido tan próximo a una orden de Calorplan se considera suyo
 CLAVE_MANUAL = "__manual__"  # clave reservada en el estado persistente
+
+# --- Apagados debidos (fin perdido por una caída, recarga o cambio de plan) -------------------------
+CLAVE_ENCENDIDAS = "__encendidas__"  # clave reservada en el estado persistente
+MOTIVO_RECUPERADO = "Apagado recuperado: el tramo que la encendió ya no está en curso"
+MOTIVO_RECUPERADO_ERROR = "No se pudo recuperar un apagado pendiente"
+MENSAJE_RECUPERADO = "⏱️ {room} apagada: su tramo terminó o se cambió sin que llegara el apagado."
+MENSAJE_RECUPERADO_ERROR = "⚠️ {room} puede seguir encendida: su tramo terminó o se cambió y no se pudo apagar."
 COD_MANUAL_APAGADO = "manual_timeout"
 TRAMO_MANUAL_ID = "manual"
 TRAMO_MANUAL_NOMBRE = "Encendido manual"
@@ -358,8 +369,9 @@ EVENTO_MANUAL = "manual"
 MOTIVO_MANUAL_APAGADO = "Encendida a mano durante {minutos} min (límite {limite} min)"
 MOTIVO_MANUAL_ERROR = "No se pudo apagar tras el límite de encendido manual ({limite} min)"
 MENSAJE_MANUAL_APAGADO = "⏱️ {room} apagada: llevaba {minutos} min encendida a mano (límite {limite} min)."
-MENSAJE_MANUAL_ERROR = "⚠️ {room} sigue encendida tras el límite de encendido manual ({limite} min) y no se pudo apagar."
+MENSAJE_MANUAL_ERROR = "⚠️ {room} sigue encendida tras el límite de encendido manual ({limite} min) y no se pudo apagar. Se reintentará cada {reintento} min sin más avisos."
 ERROR_MANUAL_RANGO = "Habitación '{habitacion}': 'manual_max_minutes' debe ser un entero entre {minimo} y {maximo}"
+MANUAL_REINTENTO_MINUTOS = 15  # espera entre intentos de apagado cuando el dispositivo no obedece
 MANUAL_REPROGRAMAR_SEGUNDOS = 60  # reintento si el límite ya venció y no se pudo actuar (p. ej. modo sombra)
 
 # --- Grupos de dispositivos (la estancia real que comparten varios dispositivos) ------------------------

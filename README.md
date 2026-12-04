@@ -36,6 +36,9 @@ data:
   path: /config/calorplan.json
 ```
 
+El JSON debe incluir la lista `rooms`. Si el plan guardado no se puede leer, la integración no arranca y el
+fichero `.storage/calorplan` no se toca: corrígelo y reinicia.
+
 La ruta puede ser relativa a la carpeta de configuración o absoluta dentro de ella; fuera de ahí debe estar en `allowlist_external_dirs`.
 
 ## Configuración
@@ -73,6 +76,9 @@ Ejemplo mínimo (la referencia completa está en [`docs/DISENO.md`](docs/DISENO.
 
 **Reinicio seguro.** Tras reiniciar Home Assistant, Calorplan espera `global.startup_delay_seconds` (por defecto 120 s) antes de actuar. Recuerda qué inicio de cada tramo ya gestionó (se guarda en disco): lo ya gestionado no se vuelve a evaluar, así que lo encendido sigue encendido y lo apagado sigue apagado; solo se aplica un inicio perdido mientras Home Assistant estaba apagado, y nunca con datos de sensores ausentes (se reintenta cada minuto durante 10 minutos).
 
+**Apagados perdidos.** Calorplan recuerda lo que encendió hasta que consta apagado. Si el fin de un tramo no llega
+(Home Assistant caído, recarga) o cambias el plan y el tramo en curso desaparece, apaga el dispositivo y avisa.
+
 **Reevaluación durante el tramo.** Por defecto las condiciones se comprueban solo al inicio de cada tramo. Con `global.reevaluate_minutes` (por ejemplo `15`) se vuelven a comprobar cada N minutos si el inicio se omitió por condiciones, y se enciende si pasan a cumplirse mientras el tramo sigue activo. No actúa si ya está encendido ni después de que lo apagues tú, y las omisiones repetidas no se registran ni avisan.
 
 **Varios sensores.** Tanto los sensores exteriores (`global.outdoor_aggregation`) como los de cada habitación (`indoor_aggregation`) se combinan con `min` (por defecto: el más frío), `max` (el más cálido; el más conservador) o `mean` (media). Los sensores sin datos se ignoran.
@@ -97,12 +103,12 @@ Tras importar la configuración aparece **Calorplan** en la barra lateral (solo 
 - El sensor `binary_sensor.calorplan_<habitación>_en_pausa` indica si una habitación está en pausa (por su propia pausa o por la de la casa).
 
 **Tramos** (edición)
-- Una tarjeta por habitación con sus tramos. Alta, edición, **duplicado**, habilitar/deshabilitar y borrado.
+- Una tarjeta por habitación con sus tramos. Alta, edición, **duplicado**, habilitar/deshabilitar y borrado. Un tramo deshabilitado no enciende ni apaga (salvo lo que él mismo encendió).
 - El editor admite hora de fin **o** duración, temperatura objetivo (solo termostatos), condiciones de temperatura exterior e interior, reintento de apagado y avisos propios. Indica con qué tramos se solapa antes de guardar.
 
 **Casa** (edición)
 - **Ajustes globales**: sensores exteriores y cómo se combinan (más frío, más cálido o media), canales de aviso (con botón *Probar*), aviso por defecto, mensajes, política si falta un sensor, comportamiento al arrancar y **modo sombra**.
-- **Habitaciones**: alta, edición y baja con su `climate` o `switch`, bloqueo infantil, sensores y agregación, y un **límite para lo encendido a mano** (`manual_max_minutes`: pasado ese tiempo se apaga y se avisa, haya o no movimiento; vacío = sin límite).
+- **Habitaciones**: alta, edición y baja con su `climate` o `switch`, bloqueo infantil, sensores y agregación, y un **límite para lo encendido a mano** (`manual_max_minutes`: pasado ese tiempo se apaga y se avisa, haya o no movimiento; vacío = sin límite). Si el apagado falla, avisa una vez y lo reintenta cada 15 min.
 - Cada cambio se **valida en el servidor** antes de guardar y se conserva una **copia de las últimas 10 versiones**, que se pueden restaurar desde *Historial*.
 
 ## Tarjeta Lovelace
@@ -137,12 +143,12 @@ Los atajos llaman a servicios de Calorplan, por lo que requieren permisos para e
 
 | Servicio | Para qué |
 |---|---|
-| `calorplan.import_config` | Sustituye el plan por un JSON (`path` o `config`) |
+| `calorplan.import_config` | Sustituye el plan por un JSON (`path` o `config`). Solo administradores |
 | `calorplan.run_slot` | Ejecuta ahora el inicio de un tramo (`force` ignora condiciones) |
 | `calorplan.set_away` | Activa o desactiva el modo ausencia |
 | `calorplan.test_notification` | Envía un aviso de prueba a un canal |
 | `calorplan.set_room_enabled` | Habilita o deshabilita una habitación (`room_id`, `enabled`) |
-| `calorplan.reload` | Recarga la integración |
+| `calorplan.reload` | Recarga la integración. Solo administradores |
 | `calorplan.set_pause` | Crea o actualiza una pausa (idempotente), por habitación o de toda la casa |
 | `calorplan.clear_pause` | Quita pausas por motivo o identificador |
 

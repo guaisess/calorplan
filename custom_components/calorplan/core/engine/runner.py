@@ -1,4 +1,4 @@
-# Versión: 2026.11.24
+# Versión: 2026.12.5
 """Ejecutor: aplica los eventos planificados sobre los actuadores."""
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from typing import Any
 
 from .. import settings as ajustes
 from ..models import Actuator, Pause, Plan, Room, Slot, pausa_activa
+from .encendidas import Encendidas
 from .evaluator import Evaluator
 from .manual import ManualGuard
 from .notifier import Notifier
@@ -31,6 +32,7 @@ class Runner:
         self._events = events
         self._evaluator = Evaluator(state)
         self.manual = ManualGuard(plan)  # límite de lo encendido a mano
+        self.encendidas = Encendidas()  # apagados que Calorplan debe
         # Tramos activos cuyo inicio se omitió por condiciones: (id de habitación, id de tramo)
         self._pendientes: set[tuple[str, str]] = set()
         # De ellos, los omitidos por falta de datos de sensores (se reintentan tras un arranque)
@@ -51,6 +53,12 @@ class Runner:
         self._notifier.plan = plan
 
     # --- Entrada ---------------------------------------------------------------
+    def inicio_vigente(self, evento: PlannedEvent) -> bool:
+        """¿Sigue en curso la ocurrencia que abrió este inicio programado?"""
+        sala = self.plan.room(evento.room_id)
+        tramo = sala.slot(evento.slot_id) if sala else None
+        return tramo is not None and self.planner.inicio_ocurrencia(tramo, self._clock.now()) == evento.when
+
     async def handle(self, evento: PlannedEvent, forzar: bool = False) -> Record | None:
         """Procesa un evento planificado. `forzar` ignora condiciones y ausencia."""
         sala = self.plan.room(evento.room_id)
@@ -119,24 +127,32 @@ class Runner:
             limite = sala.manual_max_minutes
             if verificado:
                 self.manual.olvidar(room_id)
+                self.encendidas.saldar(room_id)
                 registros.append(await self._registrar_manual(
                     sala, ajustes.ACCION_APAGAR, ajustes.COD_OK,
                     ajustes.MOTIVO_MANUAL_APAGADO.format(minutos=minutos, limite=limite),
                     ajustes.MENSAJE_MANUAL_APAGADO.format(room=sala.name, minutos=minutos, limite=limite)))
-            else:
+            elif self.manual.aplazar(room_id, self._clock.now()):  # los reintentos no repiten el aviso
                 registros.append(await self._registrar_manual(
                     sala, ajustes.ACCION_ERROR, ajustes.COD_APAGADO_NO_VERIFICADO,
                     ajustes.MOTIVO_MANUAL_ERROR.format(limite=limite),
-                    ajustes.MENSAJE_MANUAL_ERROR.format(room=sala.name, limite=limite), error=True))
+                    ajustes.MENSAJE_MANUAL_ERROR.format(
+                        room=sala.name, limite=limite, reintento=ajustes.MANUAL_REINTENTO_MINUTOS), error=True))
         return registros
 
     async def _registrar_manual(self, sala: Room, accion: str, codigo: str, motivo: str,
                                 mensaje: str, error: bool = False) -> Record:
         """Anota y avisa el apagado por encendido manual (no pertenece a ningún tramo)."""
+        return await self._registrar_suelto(
+            sala, ajustes.TRAMO_MANUAL_ID, ajustes.TRAMO_MANUAL_NOMBRE, ajustes.EVENTO_MANUAL, accion,
+            ajustes.COD_MANUAL_APAGADO if not error else codigo, motivo, mensaje, error)
+
+    async def _registrar_suelto(self, sala: Room, tramo_id: str, tramo_nombre: str, tipo: str, accion: str,
+                                codigo: str, motivo: str, mensaje: str, error: bool) -> Record:
+        """Anota y avisa un apagado que no viene de un evento del plan."""
         registro = Record(
             when=self._clock.now(), room_id=sala.id, room_name=sala.name,
-            slot_id=ajustes.TRAMO_MANUAL_ID, slot_name=ajustes.TRAMO_MANUAL_NOMBRE,
-            kind=ajustes.EVENTO_MANUAL, action=accion, code=ajustes.COD_MANUAL_APAGADO if not error else codigo,
+            slot_id=tramo_id, slot_name=tramo_nombre, kind=tipo, action=accion, code=codigo,
             reason=motivo, setpoint=None, outdoor=None, indoor=None, simulated=False)
         datos = registro.to_dict()
         self._events.record(datos)
@@ -159,10 +175,50 @@ class Runner:
             return False
         verificado, error = await self._apagar_verificado(sala.actuator)
         if verificado:
+            self.encendidas.saldar(room_id)
             _LOGGER.info(ajustes.LOG_DESHABILITAR_APAGADO, room_id)
         else:
             _LOGGER.warning(ajustes.LOG_DESHABILITAR_FALLO, room_id, error)
         return True
+
+    # --- Apagados debidos --------------------------------------------------------------------
+    def apagados_debidos(self) -> list[str]:
+        """Habitaciones que Calorplan encendió y todavía no constan apagadas."""
+        return self.encendidas.salas()
+
+    async def recuperar_apagado(self, room_id: str) -> Record | None:
+        """Apaga lo encendido cuyo fin ya no va a llegar (caída, recarga o cambio de plan).
+
+        None si no hay nada que hacer: sin deuda, en sombra, con un tramo en curso o ya apagado.
+        """
+        deuda = self.encendidas.deuda(room_id)
+        if deuda is None or self.plan.config.shadow_mode:
+            return None
+        act = Actuator.from_dict(deuda["actuator"])
+        sala = self.plan.room(room_id)
+        if (sala is not None and sala.enabled and sala.actuator.entity_id == act.entity_id
+                and self.planner.active_slots(sala, self._clock.now())):
+            return None  # lo apagará el fin del tramo en curso
+        # shortcut: si un apagado falló y luego se apagó y encendió a mano, se apagará una vez más;
+        # para evitarlo habría que escuchar los cambios de estado de todos los dispositivos.
+        if self._state.is_available(act.entity_id) and not self._state.is_state(act.entity_id, act.estado_encendido):
+            self.encendidas.saldar(room_id)
+            return None
+        verificado, error = await self._apagar_verificado(act)
+        sala = sala or Room(id=room_id, name=deuda["name"], actuator=act)  # habitación ya borrada
+        if verificado:
+            self.encendidas.saldar(room_id)
+            await self._bloqueo(act, act.child_lock_on_end)
+            accion, codigo = ajustes.ACCION_APAGAR, ajustes.COD_OK
+            motivo, mensaje = ajustes.MOTIVO_RECUPERADO, ajustes.MENSAJE_RECUPERADO
+        else:
+            accion, codigo = ajustes.ACCION_ERROR, ajustes.COD_APAGADO_NO_VERIFICADO
+            motivo, mensaje = ajustes.MOTIVO_RECUPERADO_ERROR, ajustes.MENSAJE_RECUPERADO_ERROR
+            if error:
+                motivo = f"{motivo} ({error})"
+        return await self._registrar_suelto(
+            sala, deuda["slot_id"], deuda["slot_name"], ajustes.EVENTO_FIN, accion, codigo,
+            motivo, mensaje.format(room=sala.name), error=not verificado)
 
     async def catch_up(self) -> list[Record]:
         """Al arrancar dentro de un tramo, aplica el inicio si `catch_up` lo pide."""
@@ -219,6 +275,7 @@ class Runner:
         """Copia del estado que debe persistirse."""
         datos: dict[str, Any] = {k: dict(v) for k, v in self._manejados.items()}
         datos[ajustes.CLAVE_MANUAL] = self.manual.estado()
+        datos[ajustes.CLAVE_ENCENDIDAS] = self.encendidas.estado()
         return datos
 
     def cargar_estado(self, datos: dict[str, Any] | None) -> None:
@@ -229,6 +286,7 @@ class Runner:
         """
         ahora = self._clock.now()
         self.manual.cargar((datos or {}).get(ajustes.CLAVE_MANUAL))
+        self.encendidas.cargar((datos or {}).get(ajustes.CLAVE_ENCENDIDAS))
         if datos is None:
             self._manejados = {}
             for sala in self.plan.rooms:
@@ -239,12 +297,22 @@ class Runner:
             return
         self._manejados = {k: dict(v) for k, v in datos.items()
                            if isinstance(v, dict) and "start" in v and "outcome" in v}
+        if ajustes.CLAVE_ENCENDIDAS not in datos and not self.plan.config.shadow_mode:
+            self._deducir_encendidas(ahora)  # estado escrito por una versión anterior
         for clave, valor in self._manejados.items():
             sala_id, _, tramo_id = clave.partition("/")
             if valor["outcome"] in (ajustes.RESULTADO_PENDIENTE, ajustes.RESULTADO_PENDIENTE_DATOS):
                 self._pendientes.add((sala_id, tramo_id))
                 if valor["outcome"] == ajustes.RESULTADO_PENDIENTE_DATOS:
                     self._sin_datos.add((sala_id, tramo_id))
+
+    def _deducir_encendidas(self, ahora: datetime) -> None:
+        """Anota como debidos los tramos en curso que constan encendidos."""
+        for sala in self.plan.rooms:
+            for tramo in self.planner.active_slots(sala, ahora):
+                previo = self._manejados.get(self._clave(sala.id, tramo.id), {})
+                if previo.get("outcome") == ajustes.RESULTADO_ENCENDIDO:
+                    self.encendidas.anotar(sala, tramo)
 
     # --- Pausas ----------------------------------------------------------------------------
     def pausa_vigente(self, sala: Room) -> tuple[Pause, bool] | None:
@@ -349,6 +417,8 @@ class Runner:
 
         if not self.plan.config.shadow_mode:
             self.manual.marcar_propio(sala.id, self._clock.now())  # no es un encendido manual
+            if self.planner.inicio_ocurrencia(tramo, self._clock.now()) is not None:
+                self.encendidas.anotar(sala, tramo)  # antes de la orden: puede quedar a medias
             try:
                 await self._encender(sala.actuator, tramo)
                 self.manual.marcar_propio(sala.id, self._clock.now())
@@ -452,6 +522,8 @@ class Runner:
         """Fin o reintento: apaga con verificación. None si no hay nada que hacer."""
         if tipo == ajustes.EVENTO_FIN:
             self._quitar_pendiente((sala.id, tramo.id))  # el tramo terminó: deja de reevaluarse
+        if not tramo.enabled and (self.encendidas.deuda(sala.id) or {}).get("slot_id") != tramo.id:
+            return None  # deshabilitado y no encendió nada: no se toca lo que haya
         act = sala.actuator
         ahora = self._clock.now()
         if tipo == ajustes.EVENTO_REINTENTO:
@@ -463,6 +535,7 @@ class Runner:
         if (solo_si_encendido and estado is not None
                 and estado not in ajustes.ESTADOS_NO_DISPONIBLE
                 and estado != act.estado_encendido):
+            self.encendidas.saldar(sala.id)
             return None  # ya está apagado: ni acción ni aviso
 
         if self.plan.config.shadow_mode:
@@ -476,6 +549,7 @@ class Runner:
                 motivo = f"{motivo} ({error})"
             return await self._emitir(sala, tramo, tipo, ajustes.ACCION_ERROR,
                                       ajustes.COD_APAGADO_NO_VERIFICADO, motivo)
+        self.encendidas.saldar(sala.id)
         await self._bloqueo(act, act.child_lock_on_end)
         return await self._emitir(sala, tramo, tipo, ajustes.ACCION_APAGAR,
                                   ajustes.COD_OK, ajustes.MOTIVO_OK)
