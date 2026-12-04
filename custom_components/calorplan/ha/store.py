@@ -1,12 +1,16 @@
-# Versión: 2026.11.17
+# Versión: 2026.12.4
 """Almacén persistente del plan (`.storage/calorplan`)."""
 from __future__ import annotations
+
+import logging
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 
 from ..core import settings as ajustes
-from ..core.models import ConfigError, Plan
+from ..core.models import Plan, sanear_plantillas
+
+_LOGGER = logging.getLogger(__name__)
 
 
 class PlanStore:
@@ -16,12 +20,12 @@ class PlanStore:
         self._store: Store = Store(hass, ajustes.SCHEMA_VERSION, ajustes.STORAGE_KEY)
 
     async def async_load(self) -> Plan:
-        """Lee el plan guardado; si no hay datos o son inválidos, un plan vacío."""
-        datos = await self._store.async_load()
-        try:
-            return Plan.from_dict(datos)
-        except ConfigError:
-            return Plan()
+        """Lee el plan guardado; vacío solo si nunca se guardó. Un plan ilegible lanza `ConfigError`."""
+        # Sin capturar el error: la integración no arranca y el fichero guardado queda intacto
+        datos, quitadas = sanear_plantillas(await self._store.async_load())
+        for motivo in quitadas:  # una plantilla antigua no puede dejar la casa sin programación
+            _LOGGER.warning(ajustes.LOG_PLANTILLA_DESCARTADA, motivo)
+        return Plan.from_dict(datos)
 
     async def async_hay_datos(self) -> bool:
         """¿Hay ya un plan guardado (aunque esté vacío)?"""

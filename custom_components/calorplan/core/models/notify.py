@@ -1,4 +1,4 @@
-# Versión: 2026.11.2
+# Versión: 2026.12.4
 """Configuración de avisos: canales y modo de aviso."""
 from __future__ import annotations
 
@@ -11,20 +11,28 @@ from .errors import ConfigError
 
 
 def validar_plantillas(plantillas: dict[str, str], donde: str) -> None:
-    """Comprueba las acciones y que cada `{variable}` exista (detecta erratas al guardar)."""
+    """Comprueba acciones, variables y formatos: lo que se guarda tiene que poder enviarse."""
     for accion, texto in plantillas.items():
         if accion not in ajustes.PLANTILLAS_DEFECTO:
             raise ConfigError(f"{donde}: " + ajustes.ERROR_PLANTILLA_ACCION.format(accion=accion))
         try:
-            campos = [c for _, c, _, _ in string.Formatter().parse(texto) if c is not None]
+            campos = [(c, f) for _, c, f, _ in string.Formatter().parse(texto) if c is not None]
         except ValueError as err:
             raise ConfigError(f"{donde}: " + ajustes.ERROR_PLANTILLA_FORMATO.format(
                 plantilla=accion, detalle=err)) from err
-        for campo in campos:
+        for campo, formato in campos:
             nombre = campo.split(".")[0].split("[")[0]
             if nombre not in ajustes.VARIABLES_PLANTILLA:
                 raise ConfigError(f"{donde}: " + ajustes.ERROR_PLANTILLA_VARIABLE.format(
                     plantilla=accion, variable=nombre))
+            if campo != nombre or "{" in formato:  # las variables llegan ya como texto
+                raise ConfigError(f"{donde}: " + ajustes.ERROR_PLANTILLA_FORMATO.format(
+                    plantilla=accion, detalle=ajustes.ERROR_PLANTILLA_SOLO_TEXTO))
+        try:
+            texto.format_map(dict.fromkeys(ajustes.VARIABLES_PLANTILLA, ""))  # prueba de envío
+        except ValueError as err:
+            raise ConfigError(f"{donde}: " + ajustes.ERROR_PLANTILLA_FORMATO.format(
+                plantilla=accion, detalle=err)) from err
 
 
 @dataclass

@@ -1,4 +1,4 @@
-# Versión: 2026.11.9
+# Versión: 2026.12.5
 """Tests del evaluador de condiciones."""
 from __future__ import annotations
 
@@ -21,8 +21,8 @@ def evaluar(estados, politica=aj.POLITICA_NO_ENCENDER):
 
 def test_agregacion_minimo_ignora_no_disponibles():
     ev = Evaluator(FakeState({"a": "12", "b": "unavailable", "c": "7.5", "d": "texto"}))
-    assert ev.aggregate_min(["a", "b", "c", "d", "e"]) == 7.5
-    assert ev.aggregate_min(["b", "d"]) is None
+    assert ev.aggregate(["a", "b", "c", "d", "e"], aj.AGREGACION_MIN) == 7.5
+    assert ev.aggregate(["b", "d"], aj.AGREGACION_MIN) is None
 
 
 def test_enciende_con_condiciones_cumplidas():

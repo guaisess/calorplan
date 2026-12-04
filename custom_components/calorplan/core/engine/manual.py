@@ -1,4 +1,4 @@
-# Versión: 2026.11.22
+# Versión: 2026.12.4
 """Vigilante de encendidos manuales: fija un límite de tiempo a lo que no encendió Calorplan."""
 from __future__ import annotations
 
@@ -15,12 +15,13 @@ class ManualGuard:
         self.plan = plan
         self._inicio: dict[str, datetime] = {}  # cuándo se detectó el encendido manual
         self._propios: dict[str, datetime] = {}  # última orden de encendido de Calorplan
+        self._reintento: dict[str, datetime] = {}  # próximo intento tras un apagado fallido
 
     # --- Entradas -----------------------------------------------------------------
     def marcar_propio(self, room_id: str, ahora: datetime) -> None:
         """Anota que Calorplan acaba de enviar una orden de encendido (no es manual)."""
         self._propios[room_id] = ahora
-        self._inicio.pop(room_id, None)
+        self.olvidar(room_id)
 
     def _es_propio(self, room_id: str, ahora: datetime) -> bool:
         ultimo = self._propios.get(room_id)
@@ -34,7 +35,7 @@ class ManualGuard:
         """Procesa un cambio de estado del dispositivo."""
         sala = self.plan.room(room_id)
         if not encendido or not self._vigilada(sala):
-            self._inicio.pop(room_id, None)
+            self.olvidar(room_id)
         elif not self._es_propio(room_id, ahora):
             self._inicio.setdefault(room_id, ahora)  # primer encendido manual: no se renueva
 
@@ -46,6 +47,13 @@ class ManualGuard:
     def olvidar(self, room_id: str) -> None:
         """Deja de vigilar una habitación."""
         self._inicio.pop(room_id, None)
+        self._reintento.pop(room_id, None)
+
+    def aplazar(self, room_id: str, ahora: datetime) -> bool:
+        """Tras un apagado fallido, espacia el siguiente intento. True si es el primer fallo."""
+        primero = room_id not in self._reintento
+        self._reintento[room_id] = ahora + timedelta(minutes=ajustes.MANUAL_REINTENTO_MINUTOS)
+        return primero
 
     # --- Consultas ----------------------------------------------------------------
     def limite(self, room_id: str) -> datetime | None:
@@ -54,7 +62,8 @@ class ManualGuard:
         inicio = self._inicio.get(room_id)
         if inicio is None or not self._vigilada(sala):
             return None
-        return inicio + timedelta(minutes=sala.manual_max_minutes)
+        limite = inicio + timedelta(minutes=sala.manual_max_minutes)
+        return max(limite, self._reintento.get(room_id, limite))
 
     def proximo_limite(self) -> datetime | None:
         """El límite más cercano de todas las habitaciones."""
@@ -77,7 +86,7 @@ class ManualGuard:
 
     def cargar(self, datos: dict | None) -> None:
         """Restaura el estado guardado (ignora lo que no sea válido)."""
-        self._inicio = {}
+        self._inicio, self._reintento = {}, {}
         for room_id, iso in (datos or {}).items():
             try:
                 self._inicio[str(room_id)] = datetime.fromisoformat(iso)

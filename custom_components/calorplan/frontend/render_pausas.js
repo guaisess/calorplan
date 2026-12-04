@@ -1,10 +1,10 @@
 // Versión: 2026.11.22
 // HTML de la vista «Pausas» (funciones puras).
 
-import { esc } from "./logic.js?v=2026.12.1";
-import { fmtDia, ordenarPausas } from "./pausas.js?v=2026.12.1";
-import { renderValidacion } from "./render_casa.js?v=2026.12.1";
-import { PAUSAS } from "./textos_pausas.js?v=2026.12.1";
+import { esc } from "./logic.js?v=2026.12.5";
+import { fmtDia, ordenarPausas } from "./pausas.js?v=2026.12.5";
+import { renderValidacion } from "./render_casa.js?v=2026.12.5";
+import { PAUSAS } from "./textos_pausas.js?v=2026.12.5";
 
 const E = PAUSAS.editor;
 

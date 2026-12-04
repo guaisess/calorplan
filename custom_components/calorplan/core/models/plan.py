@@ -1,4 +1,4 @@
-# Versión: 2026.11.2
+# Versión: 2026.12.3
 """Plan completo: configuración global y habitaciones."""
 from __future__ import annotations
 
@@ -53,9 +53,12 @@ class Plan:
         version = datos.get("version", ajustes.SCHEMA_VERSION)
         if version != ajustes.SCHEMA_VERSION:
             raise ConfigError(f"Versión de esquema no soportada: {version}")
+        salas = datos.get("rooms")
+        if not isinstance(salas, list):  # sin esto, `{}` o una errata borrarían todas las habitaciones
+            raise ConfigError(ajustes.ERROR_PLAN_SIN_HABITACIONES)
         plan = cls(
             config=Config.from_dict(datos.get("global")),
-            rooms=[Room.from_dict(r) for r in datos.get("rooms", [])],
+            rooms=[Room.from_dict(r) for r in salas],
         )
         plan.validar()
         return plan

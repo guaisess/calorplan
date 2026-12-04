@@ -2,6 +2,35 @@
 
 Formato de versión: `AAAA.MM.V` (la versión vuelve a `.1` al empezar cada mes).
 
+## 2026.12.5
+
+- Un tramo corto que empieza y termina mientras Calorplan espera tras un arranque ya no enciende después de su fin.
+- El fin de un tramo deshabilitado ya no apaga lo que encendiste a mano. Sí apaga lo que ese tramo encendió
+  antes de deshabilitarlo.
+- El panel sale de la pantalla de error en todas las vistas cuando la carga vuelve a funcionar.
+- Limpieza: una sola función de escapado HTML y primeras pruebas del controlador.
+
+## 2026.12.4
+
+- Las plantillas de aviso que fallarían al enviarse (`{indoor:.1f}`, `{room.x}`…) se rechazan al guardar. Si ya
+  había una guardada, se descarta con una advertencia en el registro y se usa la de por defecto.
+- Si falla el apagado por límite manual, se avisa una sola vez y se reintenta cada 15 min (antes, un aviso
+  cada minuto y medio sin fin).
+
+## 2026.12.3
+
+- **El plan no se pierde en silencio.** Si el plan guardado no se puede leer, la integración no arranca (el error
+  queda en el registro y el fichero intacto) en vez de empezar vacía.
+- Una configuración sin la lista `rooms` (`{}`, `room` mal escrito…) se rechaza. Para vaciar el plan: `"rooms": []`.
+- Los servicios `import_config` y `reload` requieren un usuario administrador; las automatizaciones siguen igual.
+
+## 2026.12.2
+
+- **Los apagados perdidos se recuperan.** Calorplan recuerda lo que encendió hasta que consta apagado. Si el fin
+  de un tramo se pierde (Home Assistant caído, recarga de la integración) o el tramo en curso se borra, se acorta,
+  o su habitación se borra o deshabilita al editarla, apaga el dispositivo con verificación y aviso. Un apagado
+  no confirmado se reintenta en el siguiente arranque o cambio del plan.
+
 ## 2026.12.1
 
 - **Más margen para confirmar las órdenes:** la espera antes de comprobar y reintentar pasa de 5 a 15 s

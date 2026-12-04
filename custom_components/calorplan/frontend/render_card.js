@@ -1,14 +1,9 @@
-// Versión: 2026.11.26
+// Versión: 2026.12.5
 // Generación del HTML de la tarjeta (funciones puras: datos → texto).
 
-import { CONFIG_TARJETA as C, TEXTOS_TARJETA as T } from "./textos_card.js?v=2026.12.1";
-import { accionesHabitacion, estadoHabitacion, filtrarHabitaciones, hhmm, posicion, textoEstado, textoProximo } from "./card_logic.js?v=2026.12.1";
-
-/** Escapa texto para insertarlo en HTML. */
-export function esc(valor) {
-  return String(valor ?? "").replace(/[&<>"']/g, (c) =>
-    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-}
+import { esc } from "./logic.js?v=2026.12.5";
+import { CONFIG_TARJETA as C, TEXTOS_TARJETA as T } from "./textos_card.js?v=2026.12.5";
+import { accionesHabitacion, estadoHabitacion, filtrarHabitaciones, hhmm, posicion, textoEstado, textoProximo } from "./card_logic.js?v=2026.12.5";
 
 /** Cabecera con insignias (sombra, ausencia, pausa global, exterior) y atajo de ausencia. */
 export function renderCabecera(resumen, config) {

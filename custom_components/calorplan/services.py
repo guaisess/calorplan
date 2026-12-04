@@ -1,4 +1,4 @@
-# Versión: 2026.11.24
+# Versión: 2026.12.3
 """Servicios de Calorplan: importar, ejecutar tramo, ausencia, prueba y recarga."""
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ import voluptuous as vol
 from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.util import dt as dt_util
 
 from .core import settings as ajustes
@@ -161,7 +162,7 @@ def async_registrar(hass: HomeAssistant) -> None:
                                  schema=ESQUEMA_PAUSA, supports_response=SupportsResponse.OPTIONAL)
     hass.services.async_register(ajustes.DOMAIN, ajustes.SERVICIO_QUITAR_PAUSA, quitar_pausa,
                                  schema=ESQUEMA_QUITAR_PAUSA, supports_response=SupportsResponse.OPTIONAL)
-    hass.services.async_register(ajustes.DOMAIN, ajustes.SERVICIO_IMPORTAR, importar,
+    async_register_admin_service(hass, ajustes.DOMAIN, ajustes.SERVICIO_IMPORTAR, importar,
                                  schema=ESQUEMA_IMPORTAR)
     hass.services.async_register(ajustes.DOMAIN, ajustes.SERVICIO_EJECUTAR, ejecutar,
                                  schema=ESQUEMA_EJECUTAR)
@@ -169,7 +170,7 @@ def async_registrar(hass: HomeAssistant) -> None:
                                  schema=ESQUEMA_AUSENCIA)
     hass.services.async_register(ajustes.DOMAIN, ajustes.SERVICIO_PRUEBA, prueba,
                                  schema=ESQUEMA_PRUEBA)
-    hass.services.async_register(ajustes.DOMAIN, ajustes.SERVICIO_RECARGAR, recargar,
+    async_register_admin_service(hass, ajustes.DOMAIN, ajustes.SERVICIO_RECARGAR, recargar,
                                  schema=ESQUEMA_RECARGAR)
 
 

@@ -1,4 +1,4 @@
-# Versión: 2026.11.24
+# Versión: 2026.12.5
 """Controlador: une el motor puro con Home Assistant (temporizador y estado)."""
 from __future__ import annotations
 
@@ -106,6 +106,7 @@ class Controller:
         assert self.runner is not None
         try:
             await asyncio.sleep(self.plan.config.startup_delay_seconds)
+            self._recuperar_apagados()  # fines perdidos durante la caída o la recarga
             await self.runner.catch_up()
             await self._reintentar_sin_datos()
             self.runner.adoptar_encendidos()  # lo encendido sin origen conocido empieza a contar
@@ -116,6 +117,26 @@ class Controller:
         finally:
             self._listo.set()
             self._avisar()
+
+    def _recuperar_apagados(self) -> None:
+        """Lanza en segundo plano el repaso de cada habitación con un apagado debido."""
+        assert self.runner is not None
+        for room_id in self.runner.apagados_debidos():
+            tarea = self.hass.async_create_background_task(
+                self._recuperar_apagado(room_id), name=f"{ajustes.DOMAIN}_recuperar_{room_id}")
+            self._tareas.add(tarea)
+            tarea.add_done_callback(self._tareas.discard)
+
+    async def _recuperar_apagado(self, room_id: str) -> None:
+        """Apaga, si procede, una habitación cuyo fin se perdió (con su cerrojo)."""
+        assert self.runner is not None
+        async with self._cerrojos[room_id]:
+            try:
+                await self.runner.recuperar_apagado(room_id)
+            except Exception:  # noqa: BLE001 - un fallo no debe parar el resto
+                _LOGGER.exception("Error al recuperar el apagado de %s", room_id)
+        self._guardar_runtime()
+        self._avisar()
 
     async def _reintentar_sin_datos(self) -> None:
         """Reintenta cada minuto los tramos omitidos por falta de datos, durante unos minutos."""
@@ -212,14 +233,17 @@ class Controller:
             por_sala[evento.room_id].append(evento)
         for sala_id, lista in por_sala.items():
             tarea = self.hass.async_create_background_task(
-                self._ejecutar_sala(sala_id, lista), name=f"{ajustes.DOMAIN}_{sala_id}")
+                self._ejecutar_sala(sala_id, lista, programado=True), name=f"{ajustes.DOMAIN}_{sala_id}")
             self._tareas.add(tarea)
             tarea.add_done_callback(self._tareas.discard)
         self._avisar()
 
     async def _ejecutar_sala(self, sala_id: str, eventos: list[PlannedEvent],
-                             forzar: bool = False) -> None:
-        """Ejecuta en orden los eventos de una habitación (con cerrojo por habitación)."""
+                             forzar: bool = False, programado: bool = False) -> None:
+        """Ejecuta en orden los eventos de una habitación (con cerrojo por habitación).
+
+        `programado`: vienen del temporizador, así que un inicio cuyo tramo ya terminó se descarta.
+        """
         assert self.runner is not None
         if not forzar and any(e.kind == ajustes.EVENTO_INICIO for e in eventos):
             await self._esperar_estabilizacion()
@@ -228,6 +252,9 @@ class Controller:
                 if (not forzar and evento.kind == ajustes.EVENTO_INICIO
                         and self.runner.ya_gestionado(evento.room_id, evento.slot_id, evento.when)):
                     continue  # p. ej. ya lo aplicó la secuencia de arranque
+                if programado and evento.kind == ajustes.EVENTO_INICIO and not self.runner.inicio_vigente(evento):
+                    _LOGGER.info(ajustes.LOG_INICIO_CADUCADO, evento.room_id, evento.slot_id)
+                    continue  # terminó mientras se esperaba: su fin ya pasó y nadie lo apagaría
                 try:
                     await self.runner.handle(evento, forzar=forzar)
                 except Exception:  # noqa: BLE001 - un fallo no debe parar el resto
@@ -345,6 +372,7 @@ class Controller:
         self.plan = plan
         self.runner.set_plan(plan)
         await self.store.async_save(plan)
+        self._recuperar_apagados()  # tramos borrados, acortados o deshabilitados mientras calentaban
         self._ultimo_instante = self.clock.now()
         self.runner.adoptar_encendidos()  # p. ej. se acaba de configurar un límite con el dispositivo ya encendido
         self._programar()
