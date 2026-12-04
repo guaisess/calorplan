@@ -2,6 +2,15 @@
 
 Formato de versión: `AAAA.MM.V` (la versión vuelve a `.1` al empezar cada mes).
 
+## 2026.12.1
+
+- **Más margen para confirmar las órdenes:** la espera antes de comprobar y reintentar pasa de 5 a 15 s
+  (`ORDEN_ESPERA_SEGUNDOS`). La nube de Tuya puede confirmar el estado más tarde y provocaba avisos falsos.
+
+## 2026.11.27
+
+- El límite de encendido manual no se aplica dentro de un tramo activo.
+
 ## 2026.11.26
 
 - **Precisión decimal unificada.** Nuevo ajuste global `decimals` (0-3, por defecto **1**; campo «Decimales de

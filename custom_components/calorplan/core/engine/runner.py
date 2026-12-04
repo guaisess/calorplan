@@ -1,4 +1,4 @@
-# Versión: 2026.11.23
+# Versión: 2026.11.24
 """Ejecutor: aplica los eventos planificados sobre los actuadores."""
 from __future__ import annotations
 
@@ -108,6 +108,9 @@ class Runner:
             sala = self.plan.room(room_id)
             if sala is None or not sala.enabled or not self._ya_encendido(sala.actuator):
                 self.manual.olvidar(room_id)  # ya está apagada, o deshabilitada (control manual)
+                continue
+            if any(t.enabled for t in self.planner.active_slots(sala, ahora)):
+                self.manual.olvidar(room_id)  # dentro de un tramo activo el límite manual no aplica
                 continue
             if self.plan.config.shadow_mode:
                 continue  # en sombra no se actúa (se reintenta al salir de él)

@@ -1,8 +1,8 @@
 // Versión: 2026.11.23
 // Lógica pura de la edición de tramos: borradores y conversión del formulario.
 
-import { CONFIG, TEXTOS } from "./config.js?v=2026.11.26";
-import { numero, parseEntries } from "./forms.js?v=2026.11.26";
+import { CONFIG, TEXTOS } from "./config.js?v=2026.12.1";
+import { numero, parseEntries } from "./forms.js?v=2026.12.1";
 
 /** Potencia del formulario: entero 0-100 (vacío = la de por defecto). */
 function potencia(valor) {

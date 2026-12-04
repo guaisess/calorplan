@@ -1,9 +1,9 @@
 // Versión: 2026.11.26
 // HTML de la vista «Casa» (funciones puras): ajustes globales, habitaciones, editor e historial.
 
-import { TEXTOS } from "./config.js?v=2026.11.26";
-import { esc, etiquetaHabitacion, ordenarPorGrupo } from "./logic.js?v=2026.11.26";
-import { CASA } from "./textos_casa.js?v=2026.11.26";
+import { TEXTOS } from "./config.js?v=2026.12.1";
+import { esc, etiquetaHabitacion, ordenarPorGrupo } from "./logic.js?v=2026.12.1";
+import { CASA } from "./textos_casa.js?v=2026.12.1";
 
 // --- Piezas comunes ----------------------------------------------------------------------------------
 const opciones = (mapa, actual) => Object.entries(mapa)

@@ -1,10 +1,10 @@
 // Versión: 2026.11.23
 // Generación del HTML del panel a partir de los datos (función pura, sin DOM).
 
-import { CONFIG, TEXTOS } from "./config.js?v=2026.11.26";
+import { CONFIG, TEXTOS } from "./config.js?v=2026.12.1";
 import {
   barStyle, describeLast, etiquetaHabitacion, ordenarPorGrupo, describeNext, describeSimulation, esc, fmtMin, fmtNum, segState, slotTitle,
-} from "./logic.js?v=2026.11.26";
+} from "./logic.js?v=2026.12.1";
 
 /** Cabecera: título, versión, avisos de modo y temperatura exterior. */
 export function renderCabecera(datos, actualizadoEn) {
