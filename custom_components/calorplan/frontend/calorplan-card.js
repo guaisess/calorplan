@@ -1,12 +1,12 @@
 // Versión: 2026.12.5
 // Tarjeta Lovelace «calorplan-card»: resumen por habitación + línea de tiempo de hoy + atajos.
 
-import { CONFIG_TARJETA as C, TEXTOS_TARJETA as T } from "./textos_card.js?v=2026.12.7";
-import { llamadaAusencia, llamadaServicio, normalizarConfig, textoConfirmacion } from "./card_logic.js?v=2026.12.7";
-import { esc } from "./logic.js?v=2026.12.7";
-import { renderTarjeta } from "./render_card.js?v=2026.12.7";
-import { ESTILOS_TARJETA } from "./styles_card.js?v=2026.12.7";
-import "./card_editor.js?v=2026.12.7";
+import { CONFIG_TARJETA as C, TEXTOS_TARJETA as T } from "./textos_card.js?v=2026.12.8";
+import { llamadaAusencia, llamadaServicio, normalizarConfig, textoConfirmacion } from "./card_logic.js?v=2026.12.8";
+import { esc } from "./logic.js?v=2026.12.8";
+import { renderTarjeta } from "./render_card.js?v=2026.12.8";
+import { ESTILOS_TARJETA } from "./styles_card.js?v=2026.12.8";
+import "./card_editor.js?v=2026.12.8";
 
 export class CalorplanCard extends HTMLElement {
   constructor() {

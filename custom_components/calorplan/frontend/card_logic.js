@@ -1,7 +1,7 @@
 // Versión: 2026.11.22
 // Lógica pura de la tarjeta (sin DOM): configuración, filtrado, texto de estado y servicios.
 
-import { CONFIG_TARJETA as C, TEXTOS_TARJETA as T } from "./textos_card.js?v=2026.12.7";
+import { CONFIG_TARJETA as C, TEXTOS_TARJETA as T } from "./textos_card.js?v=2026.12.8";
 
 /** Normaliza la configuración del usuario aplicando los valores por defecto. */
 export function normalizarConfig(cfg = {}) {

@@ -1,4 +1,4 @@
-# Versión: 2026.12.7
+# Versión: 2026.12.8
 """Controlador: une el motor puro con Home Assistant (temporizador y estado)."""
 from __future__ import annotations
 
@@ -51,7 +51,6 @@ class Controller(EdicionMixin, VigilanciaMixin):
         self._cancelar_manual: Callable[[], None] | None = None  # temporizador del límite manual
         self._cancelar_escucha: Callable[[], None] | None = None  # cambios de estado de los dispositivos
         self._cancelar_repaso: Callable[[], None] | None = None  # reintento periódico de lo que falló
-        self._vigiladas: dict[str, str] = {}  # dispositivos con límite manual: entidad → habitación
         self._ultimo_instante: datetime = self.clock.now()
         self._tareas: set[asyncio.Task] = set()
         self._cerrojos: dict[str, asyncio.Lock] = defaultdict(asyncio.Lock)

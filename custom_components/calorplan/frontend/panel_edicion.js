@@ -1,13 +1,13 @@
 // Versión: 2026.12.6
 // Edición del panel de Calorplan: ajustes globales, habitaciones, tramos, pausas e historial.
 
-import { clonar, habitacionVacia } from "./casa.js?v=2026.12.7";
-import { CONFIG, TEXTOS } from "./config.js?v=2026.12.7";
-import { esc } from "./logic.js?v=2026.12.7";
-import { pausaVacia } from "./pausas.js?v=2026.12.7";
-import { CASA } from "./textos_casa.js?v=2026.12.7";
-import { PAUSAS } from "./textos_pausas.js?v=2026.12.7";
-import { duplicarTramo, tramoVacio } from "./tramos.js?v=2026.12.7";
+import { clonar, habitacionVacia } from "./casa.js?v=2026.12.8";
+import { CONFIG, TEXTOS } from "./config.js?v=2026.12.8";
+import { esc } from "./logic.js?v=2026.12.8";
+import { pausaVacia } from "./pausas.js?v=2026.12.8";
+import { CASA } from "./textos_casa.js?v=2026.12.8";
+import { PAUSAS } from "./textos_pausas.js?v=2026.12.8";
+import { duplicarTramo, tramoVacio } from "./tramos.js?v=2026.12.8";
 
 /** Añade a la clase base del panel las operaciones que modifican el plan. */
 export const ConEdicion = (Base) => class extends Base {

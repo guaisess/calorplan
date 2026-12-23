@@ -1,4 +1,4 @@
-# Versión: 2026.12.7
+# Versión: 2026.12.8
 """Controlador con un Home Assistant simulado: arranque, cambios de plan e inicios que caducan."""
 from __future__ import annotations
 
@@ -306,5 +306,23 @@ def test_el_repaso_no_escribe_en_disco_si_nada_cambia(clase_controlador):
         c._repasar_fallos(None)
         await asyncio.gather(*list(c._tareas))
         assert len(c.runtime_store.guardados) == antes
+
+    asyncio.run(caso())
+
+
+def test_un_cambio_de_estado_solo_se_guarda_si_importa(clase_controlador):
+    async def caso():
+        c, estado, actuador = _montar(clase_controlador, "06:00")
+        c._listo.set()
+        actuador.ignorar_modo = True
+        await c._ejecutar_sala("dormitorio", [_inicio()], programado=True)  # falla
+        evento = types.SimpleNamespace(data={"entity_id": CLIMA})
+        antes = len(c.runtime_store.guardados)
+        c._estado_cambiado(evento)  # p. ej. cambia la temperatura actual
+        assert len(c.runtime_store.guardados) == antes
+        estado.estados[CLIMA] = "heat"  # sin límite manual también se escucha
+        c._estado_cambiado(evento)
+        assert c.runtime_store.guardados[-1]["dormitorio/madrugada"]["outcome"] == aj.RESULTADO_ERROR_EN_MARCHA
+        assert len(c.runtime_store.guardados) == antes + 1
 
     asyncio.run(caso())

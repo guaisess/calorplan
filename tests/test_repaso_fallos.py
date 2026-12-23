@@ -1,4 +1,4 @@
-# Versión: 2026.12.7
+# Versión: 2026.12.8
 """Repaso periódico: los apagados y encendidos que fallan se reintentan sin repetir avisos."""
 from __future__ import annotations
 
@@ -178,3 +178,33 @@ def test_forzar_en_una_habitacion_deshabilitada_queda_en_manual():
         sala.enabled = False
         asyncio.run(e.runner.handle(PlannedEvent(e.reloj.now(), "start", "dormitorio", "madrugada"), forzar=True))
         assert recuperar(e) == [] and e.estado.estados[CLIMA] == "heat"
+
+
+# --- Hallazgos de la revisión de 2026.12.7 -----------------------------------------------------------
+def test_forzar_otro_tramo_no_olvida_el_apagado_del_que_esta_en_curso():
+    e = encendido()  # «madrugada», de 06:00 a 07:00
+    e.reloj.fijar(instante("2026-11-02", "06:30"))
+    asyncio.run(e.runner.handle(PlannedEvent(e.reloj.now(), "start", "dormitorio", "tarde"), forzar=True))
+    assert e.runner.apagados_debidos() == ["dormitorio"]
+    despues = reiniciar(e, hora="07:10")  # caído cuando debía apagarse
+    recuperar(despues)
+    assert despues.estado.estados[CLIMA] == "off"
+
+
+def test_forzar_fuera_de_horario_descarta_un_apagado_pendiente():
+    e = encendido()
+    e.act.ignorar_apagado = True
+    terminar(e)
+    e.act.ignorar_apagado = False
+    e.reloj.fijar(instante("2026-11-02", "08:00"))
+    asyncio.run(e.runner.handle(PlannedEvent(e.reloj.now(), "start", "dormitorio", "tarde"), forzar=True))
+    assert recuperar(e) == [] and e.estado.estados[CLIMA] == "heat"
+
+
+def test_si_la_orden_llega_tarde_y_lo_apagas_no_se_vuelve_a_encender():
+    e = fallido()
+    e.act.ignorar_modo = False
+    for estado in ("heat", "off"):  # la nube lo enciende tarde y alguien lo apaga
+        e.estado.estados[CLIMA] = estado
+        e.runner.cambio_estado("dormitorio")
+    assert reintentar(e) == [] and e.estado.estados[CLIMA] == "off"

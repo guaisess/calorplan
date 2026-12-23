@@ -1,4 +1,4 @@
-# Versión: 2026.12.7
+# Versión: 2026.12.8
 """Apagados que no vienen del fin de un tramo: límite manual, deshabilitar y apagados debidos."""
 from __future__ import annotations
 
@@ -16,10 +16,13 @@ class ApagadosMixin:
 
     # --- Límite de lo encendido a mano -----------------------------------------------------
     def cambio_estado(self, room_id: str) -> None:
-        """El dispositivo de una habitación cambió de estado: actualiza el vigilante manual."""
+        """El dispositivo de una habitación cambió de estado: actualiza el vigilante manual y los fallos."""
         sala = self.plan.room(room_id)
         if sala is not None:
-            self.manual.cambio_estado(room_id, self.ordenes.ya_encendido(sala.actuator), self._clock.now())
+            encendido = self.ordenes.ya_encendido(sala.actuator)
+            self.manual.cambio_estado(room_id, encendido, self._clock.now())
+            if encendido:
+                self._anotar_en_marcha(room_id)
 
     def adoptar_encendidos(self) -> None:
         """Tras arrancar: lo que esté encendido sin ser obra de un tramo en curso empieza a contar."""
@@ -110,6 +113,12 @@ class ApagadosMixin:
         """Habitaciones que Calorplan encendió y todavía no constan apagadas."""
         return self.encendidas.salas()
 
+    def _lo_apagara_un_fin(self, sala: Room) -> bool:
+        """¿Hay un tramo en curso cuyo fin apagará lo que Calorplan encendió? (uno deshabilitado ajeno, no)"""
+        deuda = self.encendidas.deuda(sala.id) or {}
+        return sala.enabled and any(t.enabled or t.id == deuda.get("slot_id")
+                                    for t in self.planner.active_slots(sala, self._clock.now()))
+
     async def recuperar_apagado(self, room_id: str) -> Record | None:
         """Apaga lo encendido cuyo fin ya no va a llegar (caída, recarga, cambio de plan o apagado fallido).
 
@@ -121,10 +130,8 @@ class ApagadosMixin:
             return None
         act = Actuator.from_dict(deuda["actuator"])
         sala = self.plan.room(room_id)
-        if (sala is not None and sala.enabled and sala.actuator.entity_id == act.entity_id
-                and any(t.enabled or t.id == deuda["slot_id"]
-                        for t in self.planner.active_slots(sala, self._clock.now()))):
-            return None  # lo apagará el fin del tramo en curso (el de un tramo deshabilitado ajeno, no)
+        if sala is not None and sala.actuator.entity_id == act.entity_id and self._lo_apagara_un_fin(sala):
+            return None
         repetido = self.encendidas.fallida(room_id)  # el primer fallo ya avisó
         if repetido and not self._state.is_available(act.entity_id):
             return None  # sigue sin conexión: se intentará cuando vuelva

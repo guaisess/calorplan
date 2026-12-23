@@ -1,4 +1,4 @@
-# Versión: 2026.12.7
+# Versión: 2026.12.8
 """Ejecutor: aplica los eventos planificados sobre los actuadores."""
 from __future__ import annotations
 
@@ -213,7 +213,8 @@ class Runner(ApagadosMixin, GestionMixin):
                 if con_fin:
                     self.manual.marcar_propio(sala.id, self._clock.now())
                 else:
-                    self.encendidas.saldar(sala.id)  # un apagado que quedara pendiente ya no procede
+                    if not self._lo_apagara_un_fin(sala):
+                        self.encendidas.saldar(sala.id)  # un apagado que quedara pendiente ya no procede
                     self.manual.adoptar(sala.id, self._clock.now())
             except Exception as err:  # noqa: BLE001 - cualquier fallo del actuador
                 _LOGGER.exception("Error al encender %s", sala.id)

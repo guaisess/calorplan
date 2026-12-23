@@ -2,6 +2,11 @@
 
 Formato de versión: `AAAA.MM.V` (la versión vuelve a `.1` al empezar cada mes).
 
+## 2026.12.8
+
+- Forzar un tramo mientras otro está en curso ya no hace olvidar el apagado del primero si Home Assistant se cae.
+- Si la orden de encender llega tarde y lo apagas a mano, el repaso ya no lo vuelve a encender.
+
 ## 2026.12.7
 
 - Tras un reinicio ya no se reintenta un encendido que falló otro día.

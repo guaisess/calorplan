@@ -1,9 +1,9 @@
 // Versión: 2026.12.6
 // HTML de la vista «Tramos» (funciones puras): tabla por habitación y editor de tramo.
 
-import { CONFIG, TEXTOS } from "./config.js?v=2026.12.7";
-import { daysLabel, esc, fmtMin, fmtNum } from "./logic.js?v=2026.12.7";
-import { CASA } from "./textos_casa.js?v=2026.12.7";
+import { CONFIG, TEXTOS } from "./config.js?v=2026.12.8";
+import { daysLabel, esc, fmtMin, fmtNum } from "./logic.js?v=2026.12.8";
+import { CASA } from "./textos_casa.js?v=2026.12.8";
 
 const E = TEXTOS.editor;
 

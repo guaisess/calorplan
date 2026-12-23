@@ -1,4 +1,4 @@
-# Versión: 2026.12.6
+# Versión: 2026.12.8
 """Vigilancia periódica: encendidos a mano, reevaluación, repaso de fallos y cambio de día."""
 from __future__ import annotations
 
@@ -24,23 +24,25 @@ class VigilanciaMixin:
 
     # --- Límite de lo encendido a mano ----------------------------------------------------
     def _escuchar_actuadores(self) -> None:
-        """Escucha los cambios de estado de los dispositivos de habitaciones con límite manual."""
+        """Escucha los cambios de estado de los dispositivos de todas las habitaciones."""
         if self._cancelar_escucha:
             self._cancelar_escucha()
             self._cancelar_escucha = None
-        self._vigiladas = {s.actuator.entity_id: s.id for s in self.plan.rooms if s.manual_max_minutes is not None}
-        if self._vigiladas:
+        dispositivos = {s.actuator.entity_id for s in self.plan.rooms}
+        if dispositivos:
             self._cancelar_escucha = async_track_state_change_event(
-                self.hass, list(self._vigiladas), self._estado_cambiado)
+                self.hass, list(dispositivos), self._estado_cambiado)
 
     @callback
     def _estado_cambiado(self, evento: Any) -> None:
-        """Un dispositivo vigilado cambió de estado."""
+        """Un dispositivo cambió de estado o de atributos (esto último es frecuente: solo se guarda si importa)."""
         if self.runner is None:
             return
-        room_id = self._vigiladas.get(evento.data.get("entity_id"))
-        if room_id:
-            self.runner.cambio_estado(room_id)
+        antes = self.runner.estado_arranque()
+        for sala in self.plan.rooms:
+            if sala.actuator.entity_id == evento.data.get("entity_id"):
+                self.runner.cambio_estado(sala.id)
+        if self.runner.estado_arranque() != antes:
             self._guardar_runtime()
             self._programar_manual()
 

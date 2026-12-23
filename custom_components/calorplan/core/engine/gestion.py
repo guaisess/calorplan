@@ -1,4 +1,4 @@
-# Versión: 2026.12.7
+# Versión: 2026.12.8
 """Memoria de los inicios de tramo: qué se gestionó, qué queda pendiente y qué se guarda en disco."""
 from __future__ import annotations
 
@@ -38,6 +38,12 @@ class GestionMixin:
     def _agotado(self, clave: tuple[str, str]) -> bool:
         """¿Falló ya el encendido en todos sus reintentos? No se insiste más en ese tramo."""
         return self._con_error.get(clave, 0) > ajustes.REINTENTOS_ENCENDIDO_MAX
+
+    def _anotar_en_marcha(self, room_id: str) -> None:
+        """La orden de un encendido fallido llegó tarde: el dispositivo se puso en marcha."""
+        for sala_id, tramo_id in self._con_error:
+            if sala_id == room_id and (previo := self._manejados.get(self._clave(sala_id, tramo_id))):
+                previo["outcome"] = ajustes.RESULTADO_ERROR_EN_MARCHA
 
     def _apagado_a_mano(self, sala: Room, tramo: Slot) -> bool:
         """¿El encendido falló con el dispositivo ya en marcha y ahora está apagado? Lo apagó alguien."""
