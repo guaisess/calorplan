@@ -27,7 +27,7 @@
     },
     "run_slot": {
       "name": "Run slot",
-      "description": "Runs the start of a slot right now. Outside its schedule it counts as a manual start: it only turns off by itself if the room has a manual limit.",
+      "description": "Runs the start of a slot right now. Outside its schedule, or with the room disabled, it counts as a manual start: it only turns off by itself if the room has a manual limit.",
       "fields": {
         "room_id": {
           "name": "Room",

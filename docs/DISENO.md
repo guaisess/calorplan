@@ -1,6 +1,6 @@
 # Calorplan — Diseño técnico
 
-**Versión del documento:** 2026.12.6
+**Versión del documento:** 2026.12.7
 **Estado:** implementado; las secciones 4, 12 y 13 recogen el planteamiento inicial
 **Autor:** guaisess
 **Dominio de la integración:** `calorplan`
@@ -137,7 +137,7 @@ Reglas de validación (al guardar, en el servidor):
 4. **Arranque de Home Assistant dentro de un tramo**: política `catch_up` configurable (`none` por defecto; `evaluate` aplica el tramo activo si las condiciones se cumplen).
 5. **Modo ausencia**: los inicios se omiten. Los finales y reintentos de apagado **siguen funcionando** (nunca deja algo encendido).
 6. **Fallos**: actuador no disponible, apagado no verificado o sensor sin datos generan un aviso de error independiente de la configuración de avisos.
-7. **Repaso periódico**: cada `REPASO_MINUTOS` se reintentan los apagados debidos y los encendidos fallidos de un tramo en curso, sin repetir el aviso de fallo.
+7. **Repaso periódico**: cada `REPASO_MINUTOS` se reintentan los apagados debidos y los encendidos fallidos de un tramo en curso, sin repetir el aviso de fallo. Un encendido, como mucho `REINTENTOS_ENCENDIDO_MAX` veces por tramo.
 8. **Concurrencia**: los cambios del plan van de uno en uno (`_cerrojo_plan`) y las acciones sobre una habitación también (un cerrojo por habitación).
 
 ## 7. Avisos

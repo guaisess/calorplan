@@ -82,7 +82,8 @@ Ejemplo mínimo (la referencia completa está en [`docs/DISENO.md`](docs/DISENO.
 
 **Reintento de lo que falla.** Cada 5 minutos se repasan los apagados que no se pudieron confirmar y los encendidos que
 fallaron en un tramo todavía en curso. Si el dispositivo está sin conexión, se espera a que vuelva. Solo se avisa del
-primer fallo y de que por fin se consiguió.
+primer fallo y de que por fin se consiguió. Un encendido se reintenta como mucho 3 veces por tramo, y no se insiste si
+lo apagas tú.
 
 **Reevaluación durante el tramo.** Por defecto las condiciones se comprueban solo al inicio de cada tramo. Con `global.reevaluate_minutes` (por ejemplo `15`) se vuelven a comprobar cada N minutos si el inicio se omitió por condiciones, y se enciende si pasan a cumplirse mientras el tramo sigue activo. No actúa si ya está encendido ni después de que lo apagues tú, y las omisiones repetidas no se registran ni avisan.
 
@@ -149,7 +150,7 @@ Los atajos llaman a servicios de Calorplan, por lo que requieren permisos para e
 | Servicio | Para qué |
 |---|---|
 | `calorplan.import_config` | Sustituye el plan por un JSON (`path` o `config`). Solo administradores |
-| `calorplan.run_slot` | Ejecuta ahora el inicio de un tramo (`force` ignora condiciones). Fuera de su horario cuenta como un encendido manual: solo se apaga por sí mismo si la habitación tiene `manual_max_minutes` |
+| `calorplan.run_slot` | Ejecuta ahora el inicio de un tramo (`force` ignora condiciones). Fuera de su horario, o con la habitación deshabilitada, cuenta como un encendido manual: solo se apaga por sí mismo si la habitación está habilitada y tiene `manual_max_minutes` |
 | `calorplan.set_away` | Activa o desactiva el modo ausencia |
 | `calorplan.test_notification` | Envía un aviso de prueba a un canal |
 | `calorplan.set_room_enabled` | Habilita o deshabilita una habitación (`room_id`, `enabled`) |

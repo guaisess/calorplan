@@ -2,6 +2,14 @@
 
 Formato de versión: `AAAA.MM.V` (la versión vuelve a `.1` al empezar cada mes).
 
+## 2026.12.7
+
+- Tras un reinicio ya no se reintenta un encendido que falló otro día.
+- Un encendido fallido se reintenta como mucho 3 veces por tramo, y nunca si lo apagas a mano.
+- Un tramo forzado con `run_slot` en una habitación deshabilitada ya no se apaga a los 5 minutos: queda en control manual.
+- El límite de lo encendido a mano cuenta el tiempo real también en las noches de cambio de hora.
+- El repaso periódico ya no escribe en disco si nada ha cambiado.
+
 ## 2026.12.6
 
 - **Cambio de hora:** la noche de marzo ya no se pierde ningún inicio ni fin entre las 02:00 y las 03:00.

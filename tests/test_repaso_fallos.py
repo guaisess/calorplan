@@ -1,4 +1,4 @@
-# Versión: 2026.12.6
+# Versión: 2026.12.7
 """Repaso periódico: los apagados y encendidos que fallan se reintentan sin repetir avisos."""
 from __future__ import annotations
 
@@ -123,3 +123,58 @@ def test_ejecutar_fuera_de_horario_cuenta_para_el_limite_manual():
     e.reloj.fijar(e.runner.manual.proximo_limite())
     asyncio.run(e.runner.vigilar_manual())
     assert e.estado.estados[CLIMA] == "off"
+
+
+# --- Hallazgos de la revisión de 2026.12.6 -----------------------------------------------------------
+def test_un_fallo_de_otro_dia_no_se_reintenta_tras_reiniciar():
+    guardado = json.loads(json.dumps(fallido().runner.estado_arranque()))
+    hoy = montar(dia="2026-11-03", hora="06:30", catch_up="none")
+    hoy.runner.cargar_estado(guardado)
+    assert hoy.runner.salas_pendientes() == set()
+    assert reintentar(hoy) == [] and hoy.estado.estados[CLIMA] == "off"
+
+
+def test_un_encendido_que_siempre_falla_se_reintenta_tres_veces():
+    e = fallido()
+    for _ in range(aj.REINTENTOS_ENCENDIDO_MAX):
+        antes = len(e.act.llamadas)
+        reintentar(e)
+        assert len(e.act.llamadas) > antes
+    antes = len(e.act.llamadas)
+    assert reintentar(e) == [] and asyncio.run(e.runner.reevaluate()) == []
+    assert len(e.act.llamadas) == antes and e.runner.salas_pendientes(solo_con_error=True) == set()
+    e.reloj.fijar(instante("2026-11-03", "06:00"))  # al día siguiente vuelve a empezar la cuenta
+    evento(e, dia="2026-11-03")
+    assert e.runner.salas_pendientes(solo_con_error=True) == {"dormitorio"}
+
+
+def test_sin_conexion_no_gasta_reintentos():
+    e = fallido()
+    e.estado.estados[CLIMA] = "unavailable"
+    for _ in range(aj.REINTENTOS_ENCENDIDO_MAX + 2):
+        assert asyncio.run(e.runner.reevaluate()) == []
+    e.estado.estados[CLIMA], e.act.ignorar_modo = "off", False
+    assert [r.action for r in reintentar(e)] == [aj.ACCION_ENCENDER]
+
+
+def test_si_lo_apagas_tras_un_encendido_a_medias_no_se_vuelve_a_encender():
+    e = montar(hora="06:00")
+    e.act.fallos_temp = 100  # se pone en marcha, pero nunca acepta la temperatura
+    assert evento(e).action == aj.ACCION_ERROR and e.estado.estados[CLIMA] == "heat"
+    e.estado.estados[CLIMA] = "off"
+    despues = montar(hora="06:20")  # también si se reinicia justo después
+    despues.runner.cargar_estado(json.loads(json.dumps(e.runner.estado_arranque())))
+    for caso in (e, despues):
+        assert reintentar(caso) == [] and caso.estado.estados[CLIMA] == "off"
+        assert caso.runner.salas_pendientes() == set()
+
+
+def test_forzar_en_una_habitacion_deshabilitada_queda_en_manual():
+    for con_deuda in (False, True):  # también si quedaba un apagado sin confirmar
+        e = montar(hora="06:10")
+        sala = e.plan.room("dormitorio")
+        if con_deuda:
+            e.runner.encendidas.anotar(sala, sala.slots[0])
+        sala.enabled = False
+        asyncio.run(e.runner.handle(PlannedEvent(e.reloj.now(), "start", "dormitorio", "madrugada"), forzar=True))
+        assert recuperar(e) == [] and e.estado.estados[CLIMA] == "heat"

@@ -1,4 +1,4 @@
-# Versión: 2026.12.6
+# Versión: 2026.12.7
 """Ejecutor: aplica los eventos planificados sobre los actuadores."""
 from __future__ import annotations
 
@@ -145,8 +145,12 @@ class Runner(ApagadosMixin, GestionMixin):
             if (not sala.enabled or not tramo.enabled or self.plan.config.away_mode
                     or self.pausa_vigente(sala) is not None):
                 continue  # sigue pendiente: se reanudará cuando se levante el bloqueo
-            if solo_con_error and not self._state.is_available(sala.actuator.entity_id):
-                continue  # sigue sin conexión: se intentará cuando vuelva
+            if clave in self._con_error:
+                if self._agotado(clave) or not self._state.is_available(sala.actuator.entity_id):
+                    continue  # ya se intentó bastante, o sigue sin conexión: se intentará cuando vuelva
+                if self._apagado_a_mano(sala, tramo):
+                    self._quitar_pendiente(clave)
+                    continue
             if self.ordenes.ya_encendido(sala.actuator) and clave not in self._con_error:
                 self._quitar_pendiente(clave)  # alguien lo encendió: no se interviene
                 continue
@@ -199,23 +203,24 @@ class Runner(ApagadosMixin, GestionMixin):
                                       decision.reason, decision)
 
         if not self.plan.config.shadow_mode:
-            # Fuera de su horario no habrá un fin que lo apague: cuenta como un encendido manual
-            en_horario = self.planner.inicio_ocurrencia(tramo, self._clock.now()) is not None
-            if en_horario:
+            # Fuera de su horario, o con la habitación deshabilitada, ningún fin lo apagará: es un encendido manual
+            con_fin = sala.enabled and self.planner.inicio_ocurrencia(tramo, self._clock.now()) is not None
+            if con_fin:
                 self.manual.marcar_propio(sala.id, self._clock.now())  # no es un encendido manual
                 self.encendidas.anotar(sala, tramo)  # antes de la orden: puede quedar a medias
             try:
                 await self.ordenes.encender(sala.actuator, tramo)
-                if en_horario:
+                if con_fin:
                     self.manual.marcar_propio(sala.id, self._clock.now())
                 else:
+                    self.encendidas.saldar(sala.id)  # un apagado que quedara pendiente ya no procede
                     self.manual.adoptar(sala.id, self._clock.now())
             except Exception as err:  # noqa: BLE001 - cualquier fallo del actuador
                 _LOGGER.exception("Error al encender %s", sala.id)
                 clave = (sala.id, tramo.id)
                 repetido = reevaluacion and clave in self._con_error  # el 1.er error ya avisó
                 self._pendientes.add(clave)  # se reintentará en la siguiente reevaluación
-                self._con_error.add(clave)
+                self._con_error[clave] = self._con_error.get(clave, 0) + 1 if reevaluacion else 1
                 return await self._emitir(
                     sala, tramo, tipo, ajustes.ACCION_ERROR, ajustes.COD_NO_DISPONIBLE,
                     ajustes.MOTIVO_ACTUADOR_ERROR.format(error=err), decision, avisar=not repetido)

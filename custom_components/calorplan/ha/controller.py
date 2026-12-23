@@ -1,4 +1,4 @@
-# Versión: 2026.12.6
+# Versión: 2026.12.7
 """Controlador: une el motor puro con Home Assistant (temporizador y estado)."""
 from __future__ import annotations
 
@@ -153,7 +153,6 @@ class Controller(EdicionMixin, VigilanciaMixin):
                 await self.runner.recuperar_apagado(room_id)
             except Exception:  # noqa: BLE001 - un fallo no debe parar el resto
                 _LOGGER.exception("Error al recuperar el apagado de %s", room_id)
-        self._guardar_runtime()
         self._avisar()
 
     async def _reintentar_sin_datos(self) -> None:

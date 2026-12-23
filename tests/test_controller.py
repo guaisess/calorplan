@@ -1,4 +1,4 @@
-# Versión: 2026.12.6
+# Versión: 2026.12.7
 """Controlador con un Home Assistant simulado: arranque, cambios de plan e inicios que caducan."""
 from __future__ import annotations
 
@@ -292,5 +292,19 @@ def test_disparar_no_pierde_eventos_en_el_cambio_de_marzo(clase_controlador, hor
         await c._disparar(None)
         await asyncio.gather(*list(c._tareas))
         assert estado.estados[CLIMA] == "off"
+
+    asyncio.run(caso())
+
+
+def test_el_repaso_no_escribe_en_disco_si_nada_cambia(clase_controlador):
+    async def caso():
+        c, _, _ = _montar(clase_controlador, "06:30", "heat")  # tramo en curso: aún no hay que apagar
+        sala = c.plan.room("dormitorio")
+        c.runner.encendidas.anotar(sala, sala.slot("madrugada"))
+        c._listo.set()
+        antes = len(c.runtime_store.guardados)
+        c._repasar_fallos(None)
+        await asyncio.gather(*list(c._tareas))
+        assert len(c.runtime_store.guardados) == antes
 
     asyncio.run(caso())

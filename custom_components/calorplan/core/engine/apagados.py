@@ -1,4 +1,4 @@
-# Versión: 2026.12.6
+# Versión: 2026.12.7
 """Apagados que no vienen del fin de un tramo: límite manual, deshabilitar y apagados debidos."""
 from __future__ import annotations
 
@@ -93,7 +93,7 @@ class ApagadosMixin:
         if sala is None or sala.enabled:
             return False
         self.manual.olvidar(room_id)  # en control manual no hay límite
-        for clave in [c for c in (self._pendientes | self._sin_datos | self._con_error) if c[0] == room_id]:
+        for clave in [c for c in (self._pendientes | self._sin_datos | self._con_error.keys()) if c[0] == room_id]:
             self._quitar_pendiente(clave)  # ya no se reevalúa nada de esta habitación
         if self.plan.config.shadow_mode or not self.ordenes.ya_encendido(sala.actuator):
             return False

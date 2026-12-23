@@ -27,7 +27,7 @@
     },
     "run_slot": {
       "name": "Ejecutar tramo",
-      "description": "Ejecuta ahora el inicio de un tramo. Fuera de su horario cuenta como un encendido manual: solo se apaga solo si la habitación tiene límite manual.",
+      "description": "Ejecuta ahora el inicio de un tramo. Fuera de su horario, o con la habitación deshabilitada, cuenta como un encendido manual: solo se apaga solo si la habitación tiene límite manual.",
       "fields": {
         "room_id": {
           "name": "Habitación",

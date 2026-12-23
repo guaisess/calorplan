@@ -1,4 +1,4 @@
-# Versión: 2026.12.6
+# Versión: 2026.12.7
 """Configuración central: todas las constantes y valores por defecto.
 
 Ningún otro fichero del proyecto debe contener valores fijos (horas, umbrales,
@@ -7,7 +7,7 @@ textos por defecto, nombres de eventos...). Todo se define aquí.
 from __future__ import annotations
 
 # --- Identificación ---------------------------------------------------------
-VERSION = "2026.12.6"
+VERSION = "2026.12.7"
 DOMAIN = "calorplan"
 NOMBRE = "Calorplan"
 
@@ -313,6 +313,7 @@ LOG_ARRANQUE_LENTO = "La secuencia de arranque tardó demasiado; se continúa"
 RESULTADO_ENCENDIDO = "on"
 RESULTADO_OMITIDO = "skip"
 RESULTADO_ERROR = "error"
+RESULTADO_ERROR_EN_MARCHA = "error_on"  # falló, pero el dispositivo quedó en marcha
 RESULTADO_PENDIENTE = "pending"  # omitido por condiciones: puede reevaluarse
 RESULTADO_PENDIENTE_DATOS = "pending_data"  # omitido por falta de datos de sensores
 CODIGOS_SIN_DATOS = (COD_EXTERIOR_NO_DISPONIBLE, COD_INTERIOR_NO_DISPONIBLE)
@@ -367,6 +368,7 @@ CLAVE_MANUAL = "__manual__"  # clave reservada en el estado persistente
 # --- Apagados debidos (fin perdido por una caída, recarga o cambio de plan) -------------------------
 CLAVE_ENCENDIDAS = "__encendidas__"  # clave reservada en el estado persistente
 REPASO_MINUTOS = 5  # cada cuánto se reintentan los apagados y encendidos que fallaron
+REINTENTOS_ENCENDIDO_MAX = 3  # reintentos de un encendido fallido en el mismo tramo (cada orden hace pitar)
 MOTIVO_RECUPERADO = "Apagado recuperado: el tramo que la encendió ya no está en curso"
 MOTIVO_RECUPERADO_ERROR = "No se pudo recuperar un apagado pendiente"
 MENSAJE_RECUPERADO = "⏱️ {room} apagada: su tramo terminó o se cambió sin que llegara el apagado."

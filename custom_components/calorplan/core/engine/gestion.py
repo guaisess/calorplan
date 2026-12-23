@@ -1,4 +1,4 @@
-# Versión: 2026.12.6
+# Versión: 2026.12.7
 """Memoria de los inicios de tramo: qué se gestionó, qué queda pendiente y qué se guarda en disco."""
 from __future__ import annotations
 
@@ -18,8 +18,8 @@ class GestionMixin:
         self._pendientes: set[tuple[str, str]] = set()
         # De ellos, los omitidos por falta de datos de sensores (se reintentan tras un arranque)
         self._sin_datos: set[tuple[str, str]] = set()
-        # De ellos, los que fallaron al accionar el dispositivo (se reintentan; avisan solo la 1.ª vez)
-        self._con_error: set[tuple[str, str]] = set()
+        # De ellos, los que fallaron al accionar el dispositivo, con el n.º de fallos (avisan solo la 1.ª vez)
+        self._con_error: dict[tuple[str, str], int] = {}
         # Último inicio gestionado de cada tramo («habitación/tramo» → inicio y resultado)
         self._manejados: dict[str, dict[str, str]] = {}
 
@@ -33,7 +33,17 @@ class GestionMixin:
         """Deja de reevaluar un tramo."""
         self._pendientes.discard(clave)
         self._sin_datos.discard(clave)
-        self._con_error.discard(clave)
+        self._con_error.pop(clave, None)
+
+    def _agotado(self, clave: tuple[str, str]) -> bool:
+        """¿Falló ya el encendido en todos sus reintentos? No se insiste más en ese tramo."""
+        return self._con_error.get(clave, 0) > ajustes.REINTENTOS_ENCENDIDO_MAX
+
+    def _apagado_a_mano(self, sala: Room, tramo: Slot) -> bool:
+        """¿El encendido falló con el dispositivo ya en marcha y ahora está apagado? Lo apagó alguien."""
+        previo = self._manejados.get(self._clave(sala.id, tramo.id), {})
+        return (previo.get("outcome") == ajustes.RESULTADO_ERROR_EN_MARCHA
+                and not self.ordenes.ya_encendido(sala.actuator))
 
     def ya_gestionado(self, room_id: str, slot_id: str, inicio: datetime) -> bool:
         """Indica si el inicio de ese tramo (esa ocurrencia) ya se gestionó, p. ej. antes de un reinicio."""
@@ -52,7 +62,8 @@ class GestionMixin:
         elif codigo in ajustes.CODIGOS_REEVALUABLES:
             resultado = ajustes.RESULTADO_PENDIENTE
         elif accion == ajustes.ACCION_ERROR:
-            resultado = ajustes.RESULTADO_ERROR
+            resultado = (ajustes.RESULTADO_ERROR_EN_MARCHA if self.ordenes.ya_encendido(sala.actuator)
+                         else ajustes.RESULTADO_ERROR)
         else:
             resultado = ajustes.RESULTADO_OMITIDO
         self._manejados[self._clave(sala.id, tramo.id)] = {"start": inicio.isoformat(), "outcome": resultado}
@@ -87,13 +98,18 @@ class GestionMixin:
             self._deducir_encendidas(ahora)  # estado escrito por una versión anterior
         for clave, valor in self._manejados.items():
             sala_id, _, tramo_id = clave.partition("/")
+            sala = self.plan.room(sala_id)
+            tramo = sala.slot(tramo_id) if sala else None
+            inicio = self.planner.inicio_ocurrencia(tramo, ahora) if tramo else None
+            if inicio is None or not self.ya_gestionado(sala_id, tramo_id, inicio):
+                continue  # es de otro día o ya terminó: si procede, lo decide `catch_up`
             if valor["outcome"] in (ajustes.RESULTADO_PENDIENTE, ajustes.RESULTADO_PENDIENTE_DATOS):
                 self._pendientes.add((sala_id, tramo_id))
                 if valor["outcome"] == ajustes.RESULTADO_PENDIENTE_DATOS:
                     self._sin_datos.add((sala_id, tramo_id))
-            elif valor["outcome"] == ajustes.RESULTADO_ERROR:  # no llegó a encender: se reintenta
+            elif valor["outcome"] in (ajustes.RESULTADO_ERROR, ajustes.RESULTADO_ERROR_EN_MARCHA):
                 self._pendientes.add((sala_id, tramo_id))
-                self._con_error.add((sala_id, tramo_id))
+                self._con_error[(sala_id, tramo_id)] = 1
 
     def _deducir_encendidas(self, ahora: datetime) -> None:
         """Anota como debidos los tramos en curso que constan encendidos."""
@@ -108,7 +124,9 @@ class GestionMixin:
         """Tramos pendientes: todos, los que esperan datos o los que fallaron al accionar el dispositivo."""
         if solo_sin_datos:
             return self._sin_datos
-        return self._con_error if solo_con_error else self._pendientes
+        if solo_con_error:
+            return {c for c in self._con_error if not self._agotado(c)}
+        return self._pendientes
 
     def salas_pendientes(self, solo_sin_datos: bool = False, solo_con_error: bool = False) -> set[str]:
         """Habitaciones con algún tramo cuyo inicio se omitió por condiciones, falta de datos o un fallo."""

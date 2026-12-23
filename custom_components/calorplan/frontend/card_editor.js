@@ -1,10 +1,10 @@
 // Versión: 2026.12.5
 // Editor visual sencillo de la tarjeta (inputs nativos, evento `config-changed`).
 
-import { CONFIG_TARJETA as C, TEXTOS_TARJETA as T } from "./textos_card.js?v=2026.12.6";
-import { normalizarConfig } from "./card_logic.js?v=2026.12.6";
-import { esc } from "./logic.js?v=2026.12.6";
-import { ESTILOS_TARJETA } from "./styles_card.js?v=2026.12.6";
+import { CONFIG_TARJETA as C, TEXTOS_TARJETA as T } from "./textos_card.js?v=2026.12.7";
+import { normalizarConfig } from "./card_logic.js?v=2026.12.7";
+import { esc } from "./logic.js?v=2026.12.7";
+import { ESTILOS_TARJETA } from "./styles_card.js?v=2026.12.7";
 
 export class CalorplanCardEditor extends HTMLElement {
   constructor() {

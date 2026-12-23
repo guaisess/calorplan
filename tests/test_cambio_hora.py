@@ -1,4 +1,4 @@
-# Versión: 2026.12.6
+# Versión: 2026.12.7
 """Cambios de hora: ningún inicio ni fin se pierde la noche de marzo ni la de octubre."""
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from calorplan_core import settings as aj
+from calorplan_core.engine.manual import ManualGuard
 from calorplan_core.engine.planner import Planner
 from calorplan_core.models import Plan
 from fakes import ZONA, instante
@@ -84,3 +85,15 @@ def test_tramo_activo_en_la_hora_repetida():
     primera = datetime(2027, 10, 31, 0, 15, tzinfo=timezone.utc).astimezone(ZONA)  # 02:15 de verano
     segunda = datetime(2027, 10, 31, 1, 15, tzinfo=timezone.utc).astimezone(ZONA)  # 02:15 de invierno
     assert plan.active_slots(sala, primera) and not plan.active_slots(sala, segunda)
+
+
+@pytest.mark.parametrize("dia", [MARZO, OCTUBRE])
+def test_el_limite_manual_cuenta_tiempo_real(dia):
+    datos = copy.deepcopy(DATOS)
+    datos["rooms"][0]["manual_max_minutes"] = 90
+    guardia, sala = ManualGuard(Plan.from_dict(datos)), datos["rooms"][0]["id"]
+    inicio = instante(dia, "01:30")
+    guardia.adoptar(sala, inicio)
+    limite = guardia.limite(sala)
+    assert limite.astimezone(timezone.utc) - inicio.astimezone(timezone.utc) == timedelta(minutes=90)
+    assert guardia.minutos_encendida(sala, limite) == 90
