@@ -1,4 +1,4 @@
-# Versión: 2026.12.5
+# Versión: 2026.12.6
 """Configuración central: todas las constantes y valores por defecto.
 
 Ningún otro fichero del proyecto debe contener valores fijos (horas, umbrales,
@@ -7,7 +7,7 @@ textos por defecto, nombres de eventos...). Todo se define aquí.
 from __future__ import annotations
 
 # --- Identificación ---------------------------------------------------------
-VERSION = "2026.12.5"
+VERSION = "2026.12.6"
 DOMAIN = "calorplan"
 NOMBRE = "Calorplan"
 
@@ -40,6 +40,7 @@ ESTADO_SWITCH_APAGADO = "off"
 
 # Potencia de un calefactor tipo fan (porcentaje 0-100)
 POTENCIA_MIN = 0
+POTENCIA_MIN_ENCENDIDO = 1  # un encendido al 0 % puede apagar el dispositivo: se envía este mínimo
 POTENCIA_MAX = 100
 POTENCIA_DEFECTO = 100  # potencia si el tramo no indica ninguna
 ATRIBUTO_PORCENTAJE = "percentage"
@@ -85,7 +86,6 @@ COD_EXTERIOR_NO_DISPONIBLE = "outdoor_unavailable"
 COD_INTERIOR_NO_DISPONIBLE = "indoor_unavailable"
 COD_EXTERIOR_ALTO = "outdoor_too_warm"
 COD_INTERIOR_CALIDO = "indoor_warm_enough"
-COD_ERROR = "error"
 COD_SIMULACION = "dry_run"
 COD_FORZADO = "forced"
 COD_APAGADO_NO_VERIFICADO = "off_not_verified"
@@ -203,6 +203,9 @@ NOTIFY_SERVICIO_ENTIDAD = "send_message"
 
 # --- Panel y API WebSocket ----------------------------------------------------
 WS_OVERVIEW = "calorplan/overview"
+WS_ERR_NO_CARGADO = "not_loaded"
+WS_ERR_INVALIDO = "invalid_config"
+WS_MSG_NO_CARGADO = "Calorplan no está configurado"
 PANEL_URL = "calorplan"
 PANEL_TITULO = "Calorplan"
 PANEL_ICONO = "mdi:radiator"
@@ -259,6 +262,7 @@ DEVICE_CLASS_TEMPERATURA = "temperature"
 
 # --- Pausas (vacaciones, visitas, obras...) ------------------------------------------------------
 FORMATO_FECHA = "%Y-%m-%d"
+REFRESCO_DIARIO = {"hour": 0, "minute": 0, "second": 10}  # las pausas cambian con la fecha
 PAUSA_ACTIVA = "active"
 PAUSA_PROXIMA = "upcoming"
 PAUSA_CADUCADA = "expired"
@@ -302,6 +306,9 @@ ARRANQUE_REINTENTO_SEGUNDOS = 60  # reintento de tramos omitidos por falta de da
 ARRANQUE_REINTENTO_MAX_SEGUNDOS = 600  # hasta cuándo se reintenta tras la espera
 ERROR_ESPERA_ARRANQUE = "'startup_delay_seconds' debe ser un entero entre 0 y {maximo}"
 RUNTIME_STORAGE_KEY = "calorplan_runtime"
+RUNTIME_GUARDADO_SEGUNDOS = 2  # espera antes de guardar el estado (agrupa varias anotaciones seguidas)
+ARRANQUE_MARGEN_SEGUNDOS = 60  # margen extra al esperar a que acabe la secuencia de arranque
+LOG_ARRANQUE_LENTO = "La secuencia de arranque tardó demasiado; se continúa"
 # Resultado del último inicio gestionado de un tramo (se guarda para sobrevivir a un reinicio)
 RESULTADO_ENCENDIDO = "on"
 RESULTADO_OMITIDO = "skip"
@@ -326,7 +333,8 @@ ERROR_QUITAR_PAUSA_FALTA = "Indica 'pause_id' o 'reason' para quitar una pausa"
 # --- Órdenes a los dispositivos: comprobación y reintentos -------------------------------------------
 ORDEN_REINTENTOS = 3  # intentos por orden (modo, temperatura, encendido, bloqueo)
 ORDEN_ESPERA_SEGUNDOS = 15  # espera antes de comprobar de nuevo y reintentar
-TOLERANCIA_OBJETIVO = 0.5  # °C de diferencia admitida (algunos termostatos redondean)
+TOLERANCIA_OBJETIVO = 0.5  # °C de diferencia admitida tras enviar (algunos termostatos redondean)
+TOLERANCIA_OBJETIVO_EXACTA = 0.05  # °C por debajo de los cuales no hace falta enviar la temperatura
 ATRIBUTO_TEMPERATURA = "temperature"
 MOTIVO_ORDEN_NO_CONFIRMADA = "{paso}: no se confirmó tras {intentos} intentos"
 
@@ -358,6 +366,7 @@ CLAVE_MANUAL = "__manual__"  # clave reservada en el estado persistente
 
 # --- Apagados debidos (fin perdido por una caída, recarga o cambio de plan) -------------------------
 CLAVE_ENCENDIDAS = "__encendidas__"  # clave reservada en el estado persistente
+REPASO_MINUTOS = 5  # cada cuánto se reintentan los apagados y encendidos que fallaron
 MOTIVO_RECUPERADO = "Apagado recuperado: el tramo que la encendió ya no está en curso"
 MOTIVO_RECUPERADO_ERROR = "No se pudo recuperar un apagado pendiente"
 MENSAJE_RECUPERADO = "⏱️ {room} apagada: su tramo terminó o se cambió sin que llegara el apagado."

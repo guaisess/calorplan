@@ -1,0 +1,125 @@
+# Versión: 2026.12.6
+"""Repaso periódico: los apagados y encendidos que fallan se reintentan sin repetir avisos."""
+from __future__ import annotations
+
+import asyncio
+import json
+
+from calorplan_core import settings as aj
+from calorplan_core.engine import PlannedEvent
+from calorplan_core.models import Slot
+from fakes import instante
+from test_apagado_perdido import encendido, recuperar, reiniciar
+from test_arranque import CLIMA, evento, montar
+
+
+def terminar(e):
+    e.reloj.fijar(instante("2026-11-02", "07:00"))
+    return evento(e, "end", hora="07:00")
+
+
+# --- Apagados -----------------------------------------------------------------------------------
+def test_sin_conexion_al_acabar_se_apaga_al_volver():
+    e = encendido()
+    e.estado.estados[CLIMA] = "unavailable"
+    assert terminar(e).action == aj.ACCION_ERROR
+    avisos, ahora = len(e.envio.enviados), e.reloj.now()
+    assert recuperar(e) == [] and e.reloj.now() == ahora  # sigue sin conexión: ni espera ni avisa
+    e.estado.estados[CLIMA] = "heat"
+    assert [r.action for r in recuperar(e)] == [aj.ACCION_APAGAR]
+    assert e.estado.estados[CLIMA] == "off" and e.runner.apagados_debidos() == []
+    assert len(e.envio.enviados) == avisos + 1  # solo el del apagado conseguido
+
+
+def test_si_no_obedece_se_reintenta_sin_repetir_el_aviso():
+    e = encendido()
+    e.act.ignorar_apagado = True
+    terminar(e)
+    avisos, ordenes = len(e.envio.enviados), len(e.act.llamadas)
+    assert recuperar(e) == []
+    assert len(e.act.llamadas) > ordenes and len(e.envio.enviados) == avisos
+    despues = reiniciar(e, hora="08:00")  # el fallo ya avisado se recuerda tras reiniciar
+    despues.act.ignorar_apagado = True
+    assert recuperar(despues) == [] and despues.envio.enviados == []
+
+
+def test_lo_encendido_a_mano_dentro_del_tramo_tambien_se_reintenta():
+    e = montar(estados={CLIMA: "heat"})
+    e.act.ignorar_apagado = True
+    assert terminar(e).action == aj.ACCION_ERROR
+    assert e.runner.apagados_debidos() == ["dormitorio"]
+
+
+def test_un_tramo_deshabilitado_ajeno_no_retrasa_el_apagado():
+    for habilitado, estado in ((True, "heat"), (False, "off")):
+        e = encendido()
+        e.act.ignorar_apagado = True
+        terminar(e)
+        e.act.ignorar_apagado = False
+        e.reloj.fijar(instante("2026-11-02", "08:10"))
+        sala = e.plan.room("dormitorio")
+        sala.slots = [sala.slots[0], Slot.from_dict({"id": "b", "start": "08:00", "end": "12:00",
+                                                     "enabled": habilitado})]
+        recuperar(e)
+        assert e.estado.estados[CLIMA] == estado
+
+
+def test_cada_cambio_de_la_deuda_se_guarda():
+    e = montar(hora="06:00")
+    guardados = []
+    e.runner.encendidas.al_cambiar = lambda: guardados.append(list(e.runner.estado_arranque()[aj.CLAVE_ENCENDIDAS]))
+    evento(e)
+    e.estado.estados[CLIMA] = "off"  # lo apagan a mano antes del fin: no hay registro, pero sí guardado
+    assert terminar(e) is None
+    assert guardados == [["dormitorio"], []]
+
+
+# --- Encendidos ---------------------------------------------------------------------------------
+def fallido():
+    e = montar(hora="06:00")
+    e.act.ignorar_modo = True
+    assert evento(e).action == aj.ACCION_ERROR
+    return e
+
+
+def reintentar(e):
+    return asyncio.run(e.runner.reevaluate("dormitorio", solo_con_error=True))
+
+
+def test_un_encendido_fallido_se_reintenta():
+    e = fallido()
+    avisos = len(e.envio.enviados)
+    reintentar(e)
+    assert len(e.envio.enviados) == avisos  # el fallo no se repite
+    e.act.ignorar_modo = False
+    assert [r.action for r in reintentar(e)] == [aj.ACCION_ENCENDER]
+    assert e.estado.estados[CLIMA] == "heat"
+
+
+def test_un_encendido_fallido_sobrevive_a_un_reinicio():
+    despues = montar(hora="06:20")
+    despues.runner.cargar_estado(json.loads(json.dumps(fallido().runner.estado_arranque())))
+    assert despues.runner.salas_pendientes(solo_con_error=True) == {"dormitorio"}
+    assert [r.action for r in reintentar(despues)] == [aj.ACCION_ENCENDER]
+
+
+def test_un_encendido_fallido_no_insiste_sin_conexion_ni_tras_el_tramo():
+    e = fallido()
+    ordenes = len(e.act.llamadas)
+    e.estado.estados[CLIMA] = "unavailable"
+    assert reintentar(e) == [] and len(e.act.llamadas) == ordenes
+    e.estado.estados[CLIMA] = "off"
+    e.reloj.fijar(instante("2026-11-02", "07:01"))
+    assert reintentar(e) == [] and e.runner.salas_pendientes(solo_con_error=True) == set()
+
+
+# --- Ejecución manual fuera de horario -------------------------------------------------------------
+def test_ejecutar_fuera_de_horario_cuenta_para_el_limite_manual():
+    e = montar(hora="22:00")  # sin ningún tramo en curso ni en la media hora siguiente
+    e.plan.room("dormitorio").manual_max_minutes = 30
+    asyncio.run(e.runner.handle(PlannedEvent(e.reloj.now(), "start", "dormitorio", "madrugada"), forzar=True))
+    e.runner.cambio_estado("dormitorio")
+    assert e.estado.estados[CLIMA] == "heat"
+    e.reloj.fijar(e.runner.manual.proximo_limite())
+    asyncio.run(e.runner.vigilar_manual())
+    assert e.estado.estados[CLIMA] == "off"

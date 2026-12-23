@@ -1,4 +1,4 @@
-# Versión: 2026.11.16
+# Versión: 2026.12.6
 """API WebSocket del panel: lectura (resumen) y edición de tramos (solo administradores)."""
 from __future__ import annotations
 
@@ -13,17 +13,13 @@ from .core import settings as ajustes
 from .core.models import ConfigError
 from .ha.controller import Controller
 
-ERR_NO_CARGADO = "not_loaded"
-ERR_INVALIDO = "invalid_config"
-MSG_NO_CARGADO = "Calorplan no está configurado"
-
 
 def _instancia(hass: HomeAssistant, connection: websocket_api.ActiveConnection,
                msg: dict[str, Any]) -> tuple[str, Controller] | None:
     """Devuelve (entry_id, controlador) o responde con error si no hay instancia."""
     instancias = hass.data.get(ajustes.DOMAIN) or {}
     if not instancias:
-        connection.send_error(msg["id"], ERR_NO_CARGADO, MSG_NO_CARGADO)
+        connection.send_error(msg["id"], ajustes.WS_ERR_NO_CARGADO, ajustes.WS_MSG_NO_CARGADO)
         return None
     return next(iter(instancias.items()))
 
@@ -72,7 +68,7 @@ async def ws_save_slot(hass: HomeAssistant, connection: websocket_api.ActiveConn
         slot_id = await controlador.async_guardar_tramo(
             msg["room_id"], msg["slot"], msg.get("slot_id"))
     except ConfigError as err:
-        connection.send_error(msg["id"], ERR_INVALIDO, str(err))
+        connection.send_error(msg["id"], ajustes.WS_ERR_INVALIDO, str(err))
         return
     connection.send_result(msg["id"], {"slot_id": slot_id, "overview": controlador.overview()})
 
@@ -92,7 +88,7 @@ async def ws_delete_slot(hass: HomeAssistant, connection: websocket_api.ActiveCo
     try:
         await instancia[1].async_borrar_tramo(msg["room_id"], msg["slot_id"])
     except ConfigError as err:
-        connection.send_error(msg["id"], ERR_INVALIDO, str(err))
+        connection.send_error(msg["id"], ajustes.WS_ERR_INVALIDO, str(err))
         return
     connection.send_result(msg["id"], {"overview": instancia[1].overview()})
 
@@ -119,14 +115,14 @@ async def ws_restore(hass: HomeAssistant, connection: websocket_api.ActiveConnec
     if (instancia := _instancia(hass, connection, msg)) is None:
         return
     entry_id, controlador = instancia
-    antes = [r.id for r in controlador.plan.rooms]
+    antes = controlador.firma_habitaciones()
     try:
         await controlador.async_restaurar(msg["index"])
     except ConfigError as err:
-        connection.send_error(msg["id"], ERR_INVALIDO, str(err))
+        connection.send_error(msg["id"], ajustes.WS_ERR_INVALIDO, str(err))
         return
-    if [r.id for r in controlador.plan.rooms] != antes:
-        # Cambió el conjunto de habitaciones: se recrean las entidades
+    if controlador.firma_habitaciones() != antes:
+        # Cambiaron las habitaciones, sus nombres o sus grupos: se recrean las entidades
         hass.async_create_task(hass.config_entries.async_reload(entry_id))
     connection.send_result(msg["id"], {"overview": controlador.overview()})
 
@@ -192,7 +188,7 @@ async def ws_save_global(hass: HomeAssistant, connection: websocket_api.ActiveCo
     try:
         await controlador.async_guardar_global(msg["global"])
     except ConfigError as err:
-        connection.send_error(msg["id"], ERR_INVALIDO, str(err))
+        connection.send_error(msg["id"], ajustes.WS_ERR_INVALIDO, str(err))
         return
     connection.send_result(msg["id"], {
         "global": controlador.global_config(), "overview": controlador.overview()})
@@ -248,7 +244,7 @@ async def ws_save_room(hass: HomeAssistant, connection: websocket_api.ActiveConn
     try:
         room_id = await controlador.async_guardar_habitacion(msg["room"], msg.get("room_id"))
     except ConfigError as err:
-        connection.send_error(msg["id"], ERR_INVALIDO, str(err))
+        connection.send_error(msg["id"], ajustes.WS_ERR_INVALIDO, str(err))
         return
     if controlador.firma_habitaciones() != antes:
         hass.async_create_task(hass.config_entries.async_reload(entry_id))
@@ -270,7 +266,7 @@ async def ws_delete_room(hass: HomeAssistant, connection: websocket_api.ActiveCo
     try:
         await controlador.async_borrar_habitacion(msg["room_id"])
     except ConfigError as err:
-        connection.send_error(msg["id"], ERR_INVALIDO, str(err))
+        connection.send_error(msg["id"], ajustes.WS_ERR_INVALIDO, str(err))
         return
     hass.async_create_task(hass.config_entries.async_reload(entry_id))
     connection.send_result(msg["id"], {"overview": controlador.overview()})
@@ -310,7 +306,7 @@ async def ws_save_pause(hass: HomeAssistant, connection: websocket_api.ActiveCon
         pause_id = await controlador.async_guardar_pausa(
             msg["pause"], msg.get("pause_id"), msg.get("room_id"))
     except ConfigError as err:
-        connection.send_error(msg["id"], ERR_INVALIDO, str(err))
+        connection.send_error(msg["id"], ajustes.WS_ERR_INVALIDO, str(err))
         return
     connection.send_result(msg["id"], {"pause_id": pause_id, "overview": controlador.overview()})
 
@@ -330,7 +326,7 @@ async def ws_delete_pause(hass: HomeAssistant, connection: websocket_api.ActiveC
     try:
         await instancia[1].async_borrar_pausa(msg["pause_id"], msg.get("room_id"))
     except ConfigError as err:
-        connection.send_error(msg["id"], ERR_INVALIDO, str(err))
+        connection.send_error(msg["id"], ajustes.WS_ERR_INVALIDO, str(err))
         return
     connection.send_result(msg["id"], {"overview": instancia[1].overview()})
 

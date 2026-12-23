@@ -1,4 +1,4 @@
-# Versión: 2026.11.12
+# Versión: 2026.12.6
 """Órdenes a los dispositivos: no se envía lo ya aplicado, se reintenta con espera y se comprueba el estado."""
 from __future__ import annotations
 
@@ -155,6 +155,25 @@ def test_si_el_termostato_redondea_no_se_reenvia():
     e.act.redondeo = 1.0  # pide 20,5 y el dispositivo dice 20
     inicio(e)
     assert len(llamadas(e, "temp")) == 1  # 20 está dentro de la tolerancia de 20,5
+
+
+def test_una_subida_de_medio_grado_se_envia():
+    e = montar(setpoint=20.5, estados={CLIMA: "heat"}, atributos={CLIMA: {"temperature": 20.0}})
+    assert inicio(e).action == "on"
+    assert llamadas(e, "temp") == [("temp", CLIMA, 20.5)] and e.estado.atributos[CLIMA]["temperature"] == 20.5
+
+
+def test_si_el_termostato_ya_tenia_el_valor_redondeado_no_es_un_error():
+    e = montar(setpoint=20.5, atributos={CLIMA: {"temperature": 20.0}})
+    e.act.redondeo = 1.0  # sigue diciendo 20: se acepta tras comprobarlo, con una sola orden
+    assert inicio(e).action == "on" and len(llamadas(e, "temp")) == 1
+
+
+def test_un_rechazo_a_medio_grado_se_reintenta():
+    e = montar(setpoint=20.5, atributos={CLIMA: {"temperature": 20.0}})
+    e.act.fallos_temp = 1
+    assert inicio(e).action == "on" and len(llamadas(e, "temp")) == 2
+    assert e.estado.atributos[CLIMA]["temperature"] == 20.5
 
 
 def test_si_la_temperatura_no_se_puede_verificar_se_envia_una_sola_vez():

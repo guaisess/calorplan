@@ -27,7 +27,7 @@
     },
     "run_slot": {
       "name": "Run slot",
-      "description": "Runs the start of a slot right now.",
+      "description": "Runs the start of a slot right now. Outside its schedule it counts as a manual start: it only turns off by itself if the room has a manual limit.",
       "fields": {
         "room_id": {
           "name": "Room",
@@ -118,6 +118,20 @@
         "room_id": {
           "name": "Room",
           "description": "Room identifier."
+        },
+        "enabled": {
+          "name": "Enabled",
+          "description": "True to enable it."
+        }
+      }
+    },
+    "set_group_enabled": {
+      "name": "Enable or disable group",
+      "description": "Enables or disables every device in a group.",
+      "fields": {
+        "group": {
+          "name": "Group",
+          "description": "Group name."
         },
         "enabled": {
           "name": "Enabled",

@@ -1,9 +1,9 @@
-// Versión: 2026.11.26
+// Versión: 2026.12.6
 // HTML de la vista «Tramos» (funciones puras): tabla por habitación y editor de tramo.
 
-import { CONFIG, TEXTOS } from "./config.js?v=2026.12.5";
-import { daysLabel, esc, fmtMin, fmtNum } from "./logic.js?v=2026.12.5";
-import { CASA } from "./textos_casa.js?v=2026.12.5";
+import { CONFIG, TEXTOS } from "./config.js?v=2026.12.6";
+import { daysLabel, esc, fmtMin, fmtNum } from "./logic.js?v=2026.12.6";
+import { CASA } from "./textos_casa.js?v=2026.12.6";
 
 const E = TEXTOS.editor;
 
@@ -87,7 +87,7 @@ export function renderFormTramo(t, room, ctx, validacion) {
     ${campo(E.inicio, `<input type="time" name="start" value="${esc(t.start)}">`)}
     <div class="campo"><span>${E.fin} / ${E.duracion}</span><div class="casillas">${radios}</div>${fin}</div>
     ${climate ? campo(E.objetivo, `<input type="number" step="0.5" name="setpoint" value="${esc(t.setpoint ?? "")}">`) : ""}
-    ${fan ? campo(E.potencia, `<input type="number" step="1" min="0" max="100" name="power" value="${esc(t.power ?? "")}">`) : ""}
+    ${fan ? campo(E.potencia, `<input type="number" step="1" min="1" max="100" name="power" value="${esc(t.power ?? "")}">`) : ""}
     ${campo(E.exterior, `<input type="number" step="0.5" name="outdoor" value="${esc(t.conditions?.outdoor_below ?? "")}">`)}
     ${campo(E.interior, `<input type="number" step="0.5" name="indoor" value="${esc(t.conditions?.indoor_below ?? "")}">`)}
     ${campo(E.reintento, `<input type="number" min="0" max="${CONFIG.minutosMaxDuracion}" name="retry" value="${esc(t.retry_off_minutes)}">`)}

@@ -1,12 +1,15 @@
-# Versión: 2026.11.23
+# Versión: 2026.12.6
 """Tests de los calefactores tipo fan (potencia 0-100 %) y del campo `group` de las habitaciones."""
 from __future__ import annotations
 
 import asyncio
 import copy
+import json
+
 import pytest
 
 from calorplan_core import settings as aj
+from calorplan_core.engine.ordenes import Ordenes
 from calorplan_core.models import ConfigError, Plan, Room
 from test_runner import DATOS, correr, ev, montar
 
@@ -142,6 +145,12 @@ def test_cada_dispositivo_del_grupo_se_programa_por_separado():
     assert e.estado.estados["switch.toallero_bano"] == "on"
     correr(e, ev_fan("end"))
     assert e.estado.estados[FAN] == "off" and e.estado.estados["switch.toallero_bano"] == "on"
+
+
+def test_potencia_cero_se_envia_como_la_minima():
+    datos = json.loads(json.dumps(datos_con_fan(potencia=0)))
+    fan = Plan.from_dict(datos).room("calefactor_bano")
+    assert Ordenes.potencia(fan.actuator, fan.slots[0]) == aj.POTENCIA_MIN_ENCENDIDO
 
 
 def test_overview_expone_group_y_power():

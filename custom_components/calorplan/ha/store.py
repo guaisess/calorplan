@@ -1,4 +1,4 @@
-# Versión: 2026.12.4
+# Versión: 2026.12.6
 """Almacén persistente del plan (`.storage/calorplan`)."""
 from __future__ import annotations
 
@@ -65,4 +65,4 @@ class RuntimeStore:
 
     def guardar_diferido(self, datos_func) -> None:
         """Guarda con un pequeño retraso (agrupa varias anotaciones seguidas)."""
-        self._store.async_delay_save(lambda: {"handled": datos_func()}, 2)
+        self._store.async_delay_save(lambda: {"handled": datos_func()}, ajustes.RUNTIME_GUARDADO_SEGUNDOS)

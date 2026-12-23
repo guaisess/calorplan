@@ -27,7 +27,7 @@
     },
     "run_slot": {
       "name": "Ejecutar tramo",
-      "description": "Ejecuta ahora el inicio de un tramo.",
+      "description": "Ejecuta ahora el inicio de un tramo. Fuera de su horario cuenta como un encendido manual: solo se apaga solo si la habitación tiene límite manual.",
       "fields": {
         "room_id": {
           "name": "Habitación",
@@ -122,6 +122,20 @@
         "enabled": {
           "name": "Habilitada",
           "description": "Verdadero para habilitarla."
+        }
+      }
+    },
+    "set_group_enabled": {
+      "name": "Habilitar o deshabilitar grupo",
+      "description": "Habilita o deshabilita todos los dispositivos de un grupo.",
+      "fields": {
+        "group": {
+          "name": "Grupo",
+          "description": "Nombre del grupo."
+        },
+        "enabled": {
+          "name": "Habilitado",
+          "description": "Verdadero para habilitarlo."
         }
       }
     }

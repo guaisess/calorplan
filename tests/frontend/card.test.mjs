@@ -1,4 +1,4 @@
-// Versión: 2026.11.19
+// Versión: 2026.12.6
 // Tests de la tarjeta Lovelace: lógica pura y HTML generado.
 process.env.TZ = "Europe/Madrid";
 

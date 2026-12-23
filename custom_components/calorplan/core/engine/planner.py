@@ -1,8 +1,8 @@
-# Versión: 2026.11.10
+# Versión: 2026.12.6
 """Planificador: calcula inicios, fines y reintentos de los tramos."""
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from typing import Iterator
 
 from .. import settings as ajustes
@@ -22,33 +22,39 @@ class Planner:
 
         El día de un tramo es el día de su inicio. Se incluye un margen hacia
         atrás para detectar tramos que empezaron antes y siguen activos.
+
+        Los pares van en UTC: con hora local, las comparaciones y las sumas fallan en los cambios
+        de hora. Una hora inexistente (marzo) pasa a la equivalente ya adelantada, y un tramo que
+        se queda sin duración ese día no ocurre.
         """
         zona = desde.tzinfo
         dia: date = desde.date() - timedelta(days=ajustes.DIAS_MARGEN_PLANIFICACION)
         ultimo: date = hasta.date()
         while dia <= ultimo:
             if dia.weekday() in slot.days:
-                inicio = datetime.combine(dia, slot.start, tzinfo=zona)
+                inicio = datetime.combine(dia, slot.start, tzinfo=zona).astimezone(timezone.utc)
                 if slot.duration_minutes is not None:
                     fin = inicio + timedelta(minutes=slot.duration_minutes)
                 else:
                     assert slot.end is not None
                     dia_fin = dia if slot.end > slot.start else dia + timedelta(days=1)
-                    fin = datetime.combine(dia_fin, slot.end, tzinfo=zona)
-                yield inicio, fin
+                    fin = datetime.combine(dia_fin, slot.end, tzinfo=zona).astimezone(timezone.utc)
+                if inicio < fin:
+                    yield inicio, fin
             dia += timedelta(days=1)
 
     def _eventos_tramo(self, room: Room, slot: Slot, desde: datetime, hasta: datetime) -> list[PlannedEvent]:
         """Eventos de un tramo con desde < instante <= hasta."""
         eventos = []
+        desde_utc, hasta_utc = desde.astimezone(timezone.utc), hasta.astimezone(timezone.utc)
         for inicio, fin in self._ocurrencias(slot, desde, hasta):
             candidatos = [(inicio, ajustes.EVENTO_INICIO), (fin, ajustes.EVENTO_FIN)]
             if slot.retry_off_minutes > 0:
                 candidatos.append((fin + timedelta(minutes=slot.retry_off_minutes),
                                    ajustes.EVENTO_REINTENTO))
             for cuando, tipo in candidatos:
-                if desde < cuando <= hasta:
-                    eventos.append(PlannedEvent(cuando, tipo, room.id, slot.id))
+                if desde_utc < cuando <= hasta_utc:
+                    eventos.append(PlannedEvent(cuando.astimezone(desde.tzinfo), tipo, room.id, slot.id))
         return eventos
 
     def events_between(self, desde: datetime, hasta: datetime,
@@ -78,17 +84,12 @@ class Planner:
 
     def inicio_ocurrencia(self, tramo: Slot, instante: datetime) -> datetime | None:
         """Inicio de la ocurrencia del tramo que contiene `instante`, o None si no está activo."""
+        ahora = instante.astimezone(timezone.utc)
         for inicio, fin in self._ocurrencias(tramo, instante, instante):
-            if inicio <= instante < fin:
-                return inicio
+            if inicio <= ahora < fin:
+                return inicio.astimezone(instante.tzinfo)
         return None
 
     def active_slots(self, room: Room, instante: datetime) -> list[Slot]:
         """Tramos de la habitación activos en `instante` (inicio <= t < fin)."""
-        activos = []
-        for tramo in room.slots:
-            for inicio, fin in self._ocurrencias(tramo, instante, instante):
-                if inicio <= instante < fin:
-                    activos.append(tramo)
-                    break
-        return activos
+        return [t for t in room.slots if self.inicio_ocurrencia(t, instante) is not None]

@@ -1,9 +1,9 @@
 # Calorplan — Diseño técnico
 
-**Versión del documento:** 2026.11.2
-**Estado:** borrador para aprobación
+**Versión del documento:** 2026.12.6
+**Estado:** implementado; las secciones 4, 12 y 13 recogen el planteamiento inicial
 **Autor:** guaisess
-**Nombre de trabajo:** `calorplan` (dominio de la integración; se puede renombrar antes de crear el repositorio)
+**Dominio de la integración:** `calorplan`
 
 ## 1. Objetivo
 
@@ -48,7 +48,7 @@ Fuera de alcance de la primera versión: refrigeración, aprendizaje adaptativo 
 Principios:
 
 - **Una única fuente de verdad**: el almacén (`.storage/calorplan`). El frontend solo lo modifica por la API WebSocket.
-- **El motor no conoce marcas**: habla con `climate.*` y `switch.*` a través de la capa "actuador".
+- **El motor no conoce marcas**: habla con `climate.*`, `switch.*` y `fan.*` a través de la capa "actuador".
 - **Todo es observable**: cada decisión (encendió, no encendió y por qué) queda como atributo y como evento.
 
 ## 4. Lógica actual que se replica
@@ -89,7 +89,7 @@ Extraída de `automations.yaml` y `scripts.yaml`:
       "name": "Dormitorio",
       "enabled": true,
       "actuator": {
-        "type": "climate",                       // climate | switch
+        "type": "climate",                       // climate | switch | fan
         "entity_id": "climate.calefaccion_dormitorio",
         "child_lock_switch": "switch.calefaccion_dormitorio_bloqueo_infantil",
         "off_only_if_heating": true,
@@ -128,7 +128,7 @@ Reglas de validación (al guardar, en el servidor):
 
 ## 6. Semántica del motor
 
-1. **Planificación**: por cada tramo se programa el inicio y el fin con `async_track_time_change`. Se recalcula al guardar cambios y al cambiar la hora del sistema.
+1. **Planificación**: por cada tramo se calculan el inicio y el fin, y se programa el evento más próximo con `async_track_point_in_time`. Se recalcula al guardar cambios. Los instantes se comparan en UTC, para que los cambios de hora no pierdan ni repitan eventos.
 2. **Inicio de tramo** (si la habitación y el tramo están habilitados y no hay modo ausencia):
    1. Evalúa las condiciones (`outdoor_below` y `indoor_below` con los valores en ese instante).
    2. Si se cumplen: ejecuta el actuador (`heat`, temperatura objetivo, bloqueo infantil) y envía el aviso de encendido.
@@ -137,6 +137,8 @@ Reglas de validación (al guardar, en el servidor):
 4. **Arranque de Home Assistant dentro de un tramo**: política `catch_up` configurable (`none` por defecto; `evaluate` aplica el tramo activo si las condiciones se cumplen).
 5. **Modo ausencia**: los inicios se omiten. Los finales y reintentos de apagado **siguen funcionando** (nunca deja algo encendido).
 6. **Fallos**: actuador no disponible, apagado no verificado o sensor sin datos generan un aviso de error independiente de la configuración de avisos.
+7. **Repaso periódico**: cada `REPASO_MINUTOS` se reintentan los apagados debidos y los encendidos fallidos de un tramo en curso, sin repetir el aviso de fallo.
+8. **Concurrencia**: los cambios del plan van de uno en uno (`_cerrojo_plan`) y las acciones sobre una habitación también (un cerrojo por habitación).
 
 ## 7. Avisos
 
@@ -158,7 +160,7 @@ Entidades:
 | `sensor` | `sensor.calorplan_<hab>_ultima_accion` | Última decisión y su motivo. |
 | `binary_sensor` | `binary_sensor.calorplan_<hab>_tramo_activo` | `on` dentro de un tramo habilitado. |
 
-Servicios: `run_slot` (ejecutar ahora), `skip_next` (saltar el próximo inicio), `set_away`, `test_notification`, `reload`.
+Servicios: `import_config`, `run_slot` (ejecutar ahora), `set_away`, `set_room_enabled`, `set_group_enabled`, `set_pause`, `clear_pause`, `test_notification` y `reload`.
 La creación y edición de tramos va por la API WebSocket del panel (con validación), no por servicios.
 
 ## 9. Frontend
@@ -166,30 +168,30 @@ La creación y edición de tramos va por la API WebSocket del panel (con validac
 - **Panel lateral** (`calorplan-panel`): lista de habitaciones, editor de tramos (hora, días, temperatura objetivo, condiciones, avisos), ajustes globales y canales.
 - **Línea de tiempo** del día/semana con barras por habitación (el diagrama tipo Gantt que ya usamos en la vista actual).
 - **Simulador** «¿qué haría ahora?»: evalúa los tramos con los valores actuales y muestra el resultado sin ejecutar nada.
-- **Tarjeta Lovelace** (`calorplan-card`): resumen de una o varias habitaciones con próximo evento y atajos (saltar, ausencia).
-- Tecnología: componentes web con Lit, compilados con esbuild y el resultado versionado en el repositorio (sin necesidad de compilar al instalar vía HACS).
+- **Tarjeta Lovelace** (`calorplan-card`): resumen de una o varias habitaciones con próximo evento y atajos (ausencia, pausa, habilitar, ejecutar).
+- Tecnología: componentes web y módulos JavaScript nativos, sin dependencias ni compilación. `tools/estampar_frontend.py` pone la versión en los imports para evitar la caché del navegador.
 
 ## 10. Estructura del repositorio
 
 ```
 calorplan/
 ├─ custom_components/calorplan/
-│  ├─ __init__.py            # puesta en marcha e integración con HA
-│  ├─ manifest.json          # version "AAAA.MM.V"
-│  ├─ settings.py            # TODOS los valores por defecto y constantes
-│  ├─ config_flow.py         # alta inicial (sensores exteriores, canales)
-│  ├─ storage.py             # almacén y migraciones de esquema
-│  ├─ models/                # room.py · slot.py · actuator.py · notify.py
-│  ├─ engine/                # planner.py · evaluator.py · executor.py · notifier.py
-│  ├─ entities/              # switch.py · sensor.py · binary_sensor.py
+│  ├─ __init__.py · config_flow.py · panel.py · manifest.json
+│  ├─ entity.py · switch.py · sensor.py · binary_sensor.py
 │  ├─ services.py · services.yaml
-│  ├─ websocket_api.py       # CRUD para el frontend
-│  ├─ frontend/              # panel y tarjeta (dist/)
+│  ├─ websocket_api.py       # API del panel y de la tarjeta
+│  ├─ core/                  # Python puro, sin Home Assistant
+│  │  ├─ settings.py         # TODOS los valores por defecto y constantes
+│  │  ├─ models/             # plan, habitación, tramo, actuador, avisos, pausas y validación
+│  │  └─ engine/             # planner · evaluator · runner (con ordenes, apagados y gestion) · notifier · editor · history…
+│  ├─ ha/                    # controller (con edicion y vigilancia) · store · adapters · autoimport
+│  ├─ frontend/              # panel y tarjeta (módulos nativos, sin compilar)
 │  └─ translations/          # es.json · en.json
-├─ frontend-src/             # código fuente Lit (no se instala)
-├─ tests/                    # pytest + pytest-homeassistant-custom-component
-├─ docs/                     # este diseño, guía de uso, migración
-├─ .github/workflows/        # hassfest · HACS validate · pytest · build frontend
+├─ examples/                 # configuración de ejemplo
+├─ tests/                    # pytest (núcleo y controlador) y node --test (frontend)
+├─ tools/                    # estampar versión y publicar releases
+├─ docs/                     # este diseño
+├─ .github/workflows/        # hassfest · HACS validate · pruebas
 ├─ hacs.json · README.md · CHANGELOG.md · LICENSE (MIT)
 ```
 

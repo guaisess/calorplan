@@ -2,6 +2,23 @@
 
 Formato de versión: `AAAA.MM.V` (la versión vuelve a `.1` al empezar cada mes).
 
+## 2026.12.6
+
+- **Cambio de hora:** la noche de marzo ya no se pierde ningún inicio ni fin entre las 02:00 y las 03:00.
+- **Lo que falla se reintenta.** Cada 5 minutos se repasan los apagados sin confirmar y los encendidos fallidos de un
+  tramo en curso, también tras un reinicio. Se avisa solo del primer fallo y de que por fin se consiguió.
+- **Cambios simultáneos:** dos ediciones del plan a la vez (pausas, ausencia, habilitar…) ya no se pisan.
+- Corregido el error `async_dispatcher_send` que aparecía en el registro a medianoche y al vigilar encendidos manuales.
+- Lo que Calorplan debe apagar se guarda en disco en cada cambio, no solo al terminar cada evento.
+- El fin de un tramo ya no espera a que acabe la secuencia de arranque.
+- Una subida de 0,5 °C en la temperatura objetivo se envía al termostato (antes se daba por ya aplicada).
+- Ejecutar un tramo fuera de su horario cuenta como encendido manual y respeta el límite de la habitación.
+- La potencia mínima de un calefactor `fan` es del 1 %: con 0 % no llegaba a encender.
+- Restaurar una versión con otros nombres o grupos actualiza las entidades.
+- Traducción del servicio `set_group_enabled`, documentación al día y ejemplos sin datos reales.
+- Pruebas, hassfest y HACS vuelven a ejecutarse en GitHub al subir a `master`, con permisos de solo lectura.
+- Limpieza: motor, controlador y panel divididos en ficheros más pequeños.
+
 ## 2026.12.5
 
 - Un tramo corto que empieza y termina mientras Calorplan espera tras un arranque ya no enciende después de su fin.

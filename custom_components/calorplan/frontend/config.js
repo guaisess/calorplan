@@ -1,4 +1,4 @@
-// Versión: 2026.11.26
+// Versión: 2026.12.6
 // Configuración del panel: todos los textos y valores ajustables (sin valores fijos en el código).
 
 export const CONFIG = {
@@ -12,6 +12,12 @@ export const CONFIG = {
   comandoValidarPausa: "calorplan/validate_pause",
   comandoGuardarPausa: "calorplan/save_pause",
   comandoBorrarPausa: "calorplan/delete_pause",
+  comandoGlobal: "calorplan/get_global",
+  comandoValidarGlobal: "calorplan/validate_global",
+  comandoGuardarGlobal: "calorplan/save_global",
+  comandoValidarHabitacion: "calorplan/validate_room",
+  comandoGuardarHabitacion: "calorplan/save_room",
+  comandoBorrarHabitacion: "calorplan/delete_room",
   esperaValidacionMs: 300,
   objetivoPorDefecto: 20,
   potenciaPorDefecto: 100,
@@ -86,7 +92,7 @@ export const TEXTOS = {
     fin: "Hora de fin",
     duracion: "Duración (min)",
     objetivo: "Temperatura objetivo (°C)",
-    potencia: "Potencia (0-100 %)",
+    potencia: "Potencia (1-100 %)",
     exterior: "Encender si exterior menor que (°C)",
     interior: "Encender si interior menor que (°C)",
     reintento: "Reintento de apagado (min, 0 = ninguno)",

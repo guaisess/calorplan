@@ -1,4 +1,4 @@
-# Versión: 2026.12.3
+# Versión: 2026.12.6
 """Servicios de Calorplan: importar, ejecutar tramo, ausencia, prueba y recarga."""
 from __future__ import annotations
 
@@ -55,7 +55,7 @@ def _entrada_y_controlador(hass: HomeAssistant) -> tuple[str, Controller]:
     """Devuelve (entry_id, controlador) de la única instancia activa."""
     instancias = hass.data.get(ajustes.DOMAIN) or {}
     if not instancias:
-        raise ServiceValidationError("Calorplan no está configurado")
+        raise ServiceValidationError(ajustes.WS_MSG_NO_CARGADO)
     return next(iter(instancias.items()))
 
 

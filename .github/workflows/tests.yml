@@ -2,8 +2,11 @@ name: Tests
 
 on:
   push:
-    branches: [main]  # no se repite con las etiquetas de las releases
+    branches: [master]  # no se repite con las etiquetas de las releases
   pull_request:
+
+permissions:
+  contents: read
 
 jobs:
   pytest:

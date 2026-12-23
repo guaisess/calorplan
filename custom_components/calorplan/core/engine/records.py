@@ -1,9 +1,9 @@
-# Versión: 2026.11.23
+# Versión: 2026.12.6
 """Estructuras de datos del motor: eventos planificados, decisiones y registros."""
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 
 from .. import settings as ajustes
@@ -21,7 +21,7 @@ class PlannedEvent:
     @property
     def orden(self) -> tuple:
         """Clave de ordenación: instante y luego fin → reintento → inicio."""
-        return (self.when, ajustes.ORDEN_EVENTOS[self.kind], self.room_id, self.slot_id)
+        return (self.when.astimezone(timezone.utc), ajustes.ORDEN_EVENTOS[self.kind], self.room_id, self.slot_id)
 
 
 @dataclass

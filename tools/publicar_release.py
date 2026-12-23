@@ -1,10 +1,10 @@
-# Versión: 2026.11.18
+# Versión: 2026.12.6
 """Publica una release de GitHub con las notas de su sección del CHANGELOG.
 
 Uso:  python tools/publicar_release.py [--dry-run] [--version AAAA.MM.V]
 
 Comprueba antes de publicar que: la versión coincide en `settings.py` y `manifest.json`, existe su
-sección en el CHANGELOG, el árbol git está limpio, el commit está subido a `origin/main` y la release
+sección en el CHANGELOG, el árbol git está limpio, el commit está subido a `origin/master` y la release
 no existe ya. La release se crea sobre el commit actual y queda marcada como la última.
 """
 from __future__ import annotations
@@ -23,7 +23,7 @@ SETTINGS = RAIZ / "custom_components" / "calorplan" / "core" / "settings.py"
 MANIFIESTO = RAIZ / "custom_components" / "calorplan" / "manifest.json"
 CHANGELOG = RAIZ / "CHANGELOG.md"
 REPOSITORIO = "guaisess/calorplan"
-RAMA = "main"
+RAMA = "master"
 REMOTO = "origin"
 TITULO = "Calorplan {version}"
 SECCION = r"^## {version}\n(.*?)(?=^## |\Z)"

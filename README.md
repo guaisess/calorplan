@@ -4,13 +4,14 @@ Programador de calefacción **por habitación** para Home Assistant, instalable 
 
 Cada habitación tiene **tramos** horarios con sus propias condiciones (temperatura exterior e interior, días de la semana). Un único motor interno los ejecuta: no necesitas una automatización por habitación.
 
-> **Estado: Fase 1 (núcleo).** Aún no hay panel visual; la configuración se importa desde un JSON. Empieza siempre con `shadow_mode: true` (modo sombra) para comprobar lo que haría sin que actúe.
+> Empieza siempre con `shadow_mode: true` (modo sombra) para comprobar lo que haría sin que actúe.
 
 ## Qué hace
 
 - Tramos con hora de inicio y fin **o** duración (útil para toalleros eléctricos), días y temperatura objetivo.
 - Condiciones por tramo: enciende solo si `exterior < X` e `interior < Y`. Los sensores de cada grupo se agregan por el **mínimo** y los no disponibles se ignoran.
-- Actuadores `climate` (modo `heat` + temperatura objetivo) y `switch` (enchufes, toalleros).
+- Actuadores `climate` (modo `heat` + temperatura objetivo), `switch` (enchufes, toalleros) y `fan` (calefactores con potencia del 1 al 100 %).
+- **Grupos** opcionales: varios dispositivos de una misma estancia, que se pueden habilitar o deshabilitar juntos.
 - **Bloqueo infantil** opcional (switch asociado) configurable al encender y al apagar: `lock`, `unlock` o `none`.
 - **Apagado verificado**: espera a que el dispositivo esté disponible, apaga, comprueba el estado y reintenta; si falla, avisa siempre.
 - Reintento de apagado a los N minutos (se ignora si hay otro tramo activo).
@@ -79,6 +80,10 @@ Ejemplo mínimo (la referencia completa está en [`docs/DISENO.md`](docs/DISENO.
 **Apagados perdidos.** Calorplan recuerda lo que encendió hasta que consta apagado. Si el fin de un tramo no llega
 (Home Assistant caído, recarga) o cambias el plan y el tramo en curso desaparece, apaga el dispositivo y avisa.
 
+**Reintento de lo que falla.** Cada 5 minutos se repasan los apagados que no se pudieron confirmar y los encendidos que
+fallaron en un tramo todavía en curso. Si el dispositivo está sin conexión, se espera a que vuelva. Solo se avisa del
+primer fallo y de que por fin se consiguió.
+
 **Reevaluación durante el tramo.** Por defecto las condiciones se comprueban solo al inicio de cada tramo. Con `global.reevaluate_minutes` (por ejemplo `15`) se vuelven a comprobar cada N minutos si el inicio se omitió por condiciones, y se enciende si pasan a cumplirse mientras el tramo sigue activo. No actúa si ya está encendido ni después de que lo apagues tú, y las omisiones repetidas no se registran ni avisan.
 
 **Varios sensores.** Tanto los sensores exteriores (`global.outdoor_aggregation`) como los de cada habitación (`indoor_aggregation`) se combinan con `min` (por defecto: el más frío), `max` (el más cálido; el más conservador) o `mean` (media). Los sensores sin datos se ignoran.
@@ -144,10 +149,11 @@ Los atajos llaman a servicios de Calorplan, por lo que requieren permisos para e
 | Servicio | Para qué |
 |---|---|
 | `calorplan.import_config` | Sustituye el plan por un JSON (`path` o `config`). Solo administradores |
-| `calorplan.run_slot` | Ejecuta ahora el inicio de un tramo (`force` ignora condiciones) |
+| `calorplan.run_slot` | Ejecuta ahora el inicio de un tramo (`force` ignora condiciones). Fuera de su horario cuenta como un encendido manual: solo se apaga por sí mismo si la habitación tiene `manual_max_minutes` |
 | `calorplan.set_away` | Activa o desactiva el modo ausencia |
 | `calorplan.test_notification` | Envía un aviso de prueba a un canal |
 | `calorplan.set_room_enabled` | Habilita o deshabilita una habitación (`room_id`, `enabled`) |
+| `calorplan.set_group_enabled` | Habilita o deshabilita todos los dispositivos de un grupo (`group`, `enabled`) |
 | `calorplan.reload` | Recarga la integración. Solo administradores |
 | `calorplan.set_pause` | Crea o actualiza una pausa (idempotente), por habitación o de toda la casa |
 | `calorplan.clear_pause` | Quita pausas por motivo o identificador |

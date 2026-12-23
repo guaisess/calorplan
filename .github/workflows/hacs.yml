@@ -2,16 +2,20 @@ name: HACS
 
 on:
   push:
-    branches: [main]  # no se repite con las etiquetas de las releases
+    branches: [master]  # no se repite con las etiquetas de las releases
   pull_request:
   schedule:
     - cron: "0 3 * * 1"
+
+permissions:
+  contents: read
 
 jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: hacs/action@main
+      - uses: hacs/action@1ebf01c408f29afcb6406bd431bc98fd8cbb15aa  # main, 2026-06-08
         with:
           category: integration
+          comment: false  # el permiso es de solo lectura
